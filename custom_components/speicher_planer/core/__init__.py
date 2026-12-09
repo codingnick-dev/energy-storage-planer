@@ -1,8 +1,8 @@
-"""Reiner Python-Kern des Speicher-Planers (keine Home-Assistant-Importe).
+"""Pure-Python core of the storage planner (no Home Assistant imports).
 
-Alles in diesem Paket laesst sich ohne Home Assistant testen:
+Everything in this package can be tested without Home Assistant:
 
-* ``planner``  - optimale Lade-/Halte-Planung per dynamischer Programmierung
-* ``profile``  - Verbrauchsprofil (Median je Wochentag und Stunde)
-* ``forecast`` - Preise/PV auf Stundenraster bringen, PV-Tageswert verteilen
+* ``planner``  - optimal charge/hold planning via dynamic programming
+* ``profile``  - load profile (median per weekday and hour)
+* ``forecast`` - bring prices/PV onto an hourly grid, spread daily PV values
 """

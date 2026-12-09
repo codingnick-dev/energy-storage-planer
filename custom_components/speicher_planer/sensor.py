@@ -1,4 +1,4 @@
-"""Sensoren des Speicher-Planers."""
+"""Sensors of the storage planner."""
 
 from __future__ import annotations
 
@@ -18,10 +18,10 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import SpeicherPlanerConfigEntry, SpeicherPlanerCoordinator
-from .core.planner import CHARGE, IDLE, MODE_NAMES, NORMAL, Plan
+from .coordinator import StoragePlannerConfigEntry, StoragePlannerCoordinator
+from .core.planner import CHARGE, HOLD, MODE_NAMES, NORMAL, Plan
 
-_MODE_STATE = {NORMAL: "normal", IDLE: "halten", CHARGE: "laden"}
+_MODE_STATE = {NORMAL: "normal", HOLD: "hold", CHARGE: "grid_charge"}
 
 
 def _current_mode(plan: Plan) -> str:
@@ -40,55 +40,55 @@ class PlanSensorDescription(SensorEntityDescription):
 
 SENSORS: tuple[PlanSensorDescription, ...] = (
     PlanSensorDescription(
-        key="modus", translation_key="modus",
-        device_class=SensorDeviceClass.ENUM, options=["normal", "halten", "laden"],
+        key="mode", translation_key="mode",
+        device_class=SensorDeviceClass.ENUM, options=["normal", "hold", "grid_charge"],
         value_fn=_current_mode,
     ),
     PlanSensorDescription(
-        key="plan_heute", translation_key="plan_heute", value_fn=lambda p: _day(p, 0)
+        key="plan_today", translation_key="plan_today", value_fn=lambda p: _day(p, 0)
     ),
     PlanSensorDescription(
-        key="plan_morgen", translation_key="plan_morgen", value_fn=lambda p: _day(p, 1)
+        key="plan_tomorrow", translation_key="plan_tomorrow", value_fn=lambda p: _day(p, 1)
     ),
     PlanSensorDescription(
-        key="ersparnis", translation_key="ersparnis",
+        key="saving", translation_key="saving",
         native_unit_of_measurement="EUR", device_class=SensorDeviceClass.MONETARY,
         suggested_display_precision=2, value_fn=lambda p: round(p.saving_eur, 3),
     ),
     PlanSensorDescription(
-        key="ladebedarf", translation_key="ladebedarf",
+        key="grid_charge", translation_key="grid_charge",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1, value_fn=lambda p: round(p.total_grid_charge_kwh, 2),
     ),
     PlanSensorDescription(
-        key="erklaerung", translation_key="erklaerung",
+        key="explanation", translation_key="explanation",
         value_fn=lambda p: p.explanation[:255],
     ),
 )
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: SpeicherPlanerConfigEntry,
+    hass: HomeAssistant, entry: StoragePlannerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coord = entry.runtime_data
     async_add_entities(PlanSensor(coord, d, entry.entry_id) for d in SENSORS)
 
 
-class PlanSensor(CoordinatorEntity[SpeicherPlanerCoordinator], SensorEntity):
+class PlanSensor(CoordinatorEntity[StoragePlannerCoordinator], SensorEntity):
     _attr_has_entity_name = True
     entity_description: PlanSensorDescription
-    # Grosse Attribute nicht in die Datenbank schreiben.
-    _unrecorded_attributes = frozenset({"stunden", "erklaerung_voll", "eingaben"})
+    # Do not write large attributes to the database.
+    _unrecorded_attributes = frozenset({"hours", "explanation_full", "inputs"})
 
     def __init__(self, coordinator, description: PlanSensorDescription, entry_id: str) -> None:
         super().__init__(coordinator)
         self.entity_description = description
         self._attr_unique_id = f"{entry_id}_{description.key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name="Speicher-Planer",
-            manufacturer="Eigenbau", model="Showcase-Planer",
+            identifiers={(DOMAIN, entry_id)}, name="Storage Planner",
+            manufacturer="Custom", model="Showcase planner",
         )
 
     @property
@@ -102,10 +102,10 @@ class PlanSensor(CoordinatorEntity[SpeicherPlanerCoordinator], SensorEntity):
         if plan is None:
             return None
         key = self.entity_description.key
-        if key == "erklaerung":
-            return {"erklaerung_voll": plan.explanation, "grund": plan.reason or "plan_aktiv",
-                    "eingaben": plan.extra}
-        if key == "modus":
+        if key == "explanation":
+            return {"explanation_full": plan.explanation, "reason": plan.reason or "plan_active",
+                    "inputs": plan.extra}
+        if key == "mode":
             tz = dt_util.get_default_time_zone()
             now = dt_util.now()
             cur = next((x for x in plan.slots if x.start <= now < x.start + timedelta(hours=1)), None)
@@ -114,23 +114,23 @@ class PlanSensor(CoordinatorEntity[SpeicherPlanerCoordinator], SensorEntity):
             if cur is not None:
                 nxt = next((x for x in plan.slots if x.start > cur.start and x.mode != cur.mode), None)
             return {
-                "modus_code": cur.mode if cur else NORMAL,
-                # Fuer eine spaetere Steuerlogik (wird hier NICHT ausgefuehrt):
-                "netzladen_kwh_diese_stunde": round(cur.grid_charge_kwh, 2) if cur else 0.0,
-                "ziel_soc_ende_stunde_prozent": round(cur.soc_end_kwh / cap * 100, 1) if cur else None,
-                "naechster_modus": _MODE_STATE[nxt.mode] if nxt else None,
-                "naechster_wechsel": nxt.start.astimezone(tz).isoformat() if nxt else None,
-                "plan_aktiv": plan.active,
-                "legende": MODE_NAMES,
-                "stunden": [
+                "mode_code": cur.mode if cur else NORMAL,
+                # For later control logic (NOT executed here):
+                "grid_charge_kwh_this_hour": round(cur.grid_charge_kwh, 2) if cur else 0.0,
+                "target_soc_end_of_hour_pct": round(cur.soc_end_kwh / cap * 100, 1) if cur else None,
+                "next_mode": _MODE_STATE[nxt.mode] if nxt else None,
+                "next_change": nxt.start.astimezone(tz).isoformat() if nxt else None,
+                "plan_active": plan.active,
+                "legend": MODE_NAMES,
+                "hours": [
                     {
                         "start": s.start.astimezone(tz).isoformat(),
-                        "modus": s.mode,
-                        "netzladen_kwh": round(s.grid_charge_kwh, 2),
-                        "soc_ende_kwh": round(s.soc_end_kwh, 2),
-                        "preis_ct": round(s.price * 100, 2),
+                        "mode": s.mode,
+                        "grid_charge_kwh": round(s.grid_charge_kwh, 2),
+                        "soc_end_kwh": round(s.soc_end_kwh, 2),
+                        "price_ct": round(s.price * 100, 2),
                         "pv_kwh": round(s.pv_kwh, 2),
-                        "verbrauch_kwh": round(s.load_kwh, 2),
+                        "load_kwh": round(s.load_kwh, 2),
                     }
                     for s in plan.slots
                 ],

@@ -1,4 +1,4 @@
-"""Einrichtung ueber die Oberflaeche (Einstellungen -> Geraete & Dienste)."""
+"""Set-up via the UI (Settings -> Devices & Services)."""
 
 from __future__ import annotations
 
@@ -49,28 +49,28 @@ def _schema(d: dict[str, Any], with_entities: bool = True) -> vol.Schema:
         vol.Required(CONF_MIN_SAVING, default=d.get(CONF_MIN_SAVING, DEFAULTS[CONF_MIN_SAVING])): _num(0, 10, 0.01, "EUR"),
         vol.Required(CONF_HORIZON, default=d.get(CONF_HORIZON, DEFAULTS[CONF_HORIZON])): _num(6, 48, 1, "h"),
         vol.Required(CONF_INTERVAL, default=d.get(CONF_INTERVAL, DEFAULTS[CONF_INTERVAL])): _num(5, 720, 5, "min"),
-        vol.Required(CONF_HISTORY_DAYS, default=d.get(CONF_HISTORY_DAYS, DEFAULTS[CONF_HISTORY_DAYS])): _num(7, 365, 1, "Tage"),
+        vol.Required(CONF_HISTORY_DAYS, default=d.get(CONF_HISTORY_DAYS, DEFAULTS[CONF_HISTORY_DAYS])): _num(7, 365, 1, "d"),
     })
 
 
-class SpeicherPlanerConfigFlow(ConfigFlow, domain=DOMAIN):
+class StoragePlannerConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
         if user_input is not None:
-            return self.async_create_entry(title="Speicher-Planer", data=user_input)
+            return self.async_create_entry(title="Storage Planner", data=user_input)
         return self.async_show_form(step_id="user", data_schema=_schema({}))
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        return SpeicherPlanerOptionsFlow()
+        return StoragePlannerOptionsFlow()
 
 
-class SpeicherPlanerOptionsFlow(OptionsFlow):
-    """Parameter spaeter aendern (Sensoren bleiben, Zahlen sind aenderbar)."""
+class StoragePlannerOptionsFlow(OptionsFlow):
+    """Change parameters later (entities stay, numbers are editable)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

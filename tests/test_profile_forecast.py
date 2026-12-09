@@ -8,7 +8,7 @@ from core.forecast import (
     bell_weights, distribute_daily, day_length_hours,
 )
 
-MON = datetime(2026, 11, 2, 0, 0)  # ein Montag
+MON = datetime(2026, 11, 2, 0, 0)  # a Monday
 
 
 def samples(weekday_offset_days, hour, values):
@@ -17,7 +17,7 @@ def samples(weekday_offset_days, hour, values):
 
 
 def test_median_per_weekday_and_hour_ignores_outlier():
-    s = samples(0, 18, [0.5, 0.6, 5.0, 0.55, 0.52])  # Montage 18 Uhr, ein Ausreisser
+    s = samples(0, 18, [0.5, 0.6, 5.0, 0.55, 0.52])  # Mondays 18:00, one outlier
     prof = build_load_profile(s)
     assert prof.expected(MON + timedelta(hours=18)) == pytest.approx(0.55)
 
@@ -29,7 +29,7 @@ def test_fallback_levels():
     wed18 = MON + timedelta(days=2, hours=18)
     sat18 = MON + timedelta(days=5, hours=18)
     assert prof.source(mon18) == "weekday_hour"
-    assert prof.source(wed18) == "daytype_hour"      # Werktag/Stunde
+    assert prof.source(wed18) == "daytype_hour"      # workday/hour
     assert prof.expected(wed18) == pytest.approx(0.8)  # Median(0.5..0.7,0.9..1.1)
     assert prof.source(sat18) == "hour"
     assert prof.source(MON + timedelta(hours=3)) == "overall"
@@ -50,14 +50,14 @@ def test_aggregate_quarter_hour_prices_to_hourly_mean():
 
 def test_wh_period_sum_and_parse():
     d = {"2026-12-09T10:00:00+00:00": 100, "2026-12-09T10:15:00+00:00": 150,
-         "2026-12-09T11:00:00+00:00": 200, "kaputt": 5}
+         "2026-12-09T11:00:00+00:00": 200, "broken": 5}
     out = aggregate_hourly_sum(parse_wh_period(d))
     t10 = hour_key(datetime(2026, 12, 9, 10, tzinfo=timezone.utc))
     assert out[t10] == 250 and out[t10 + 1] == 200 and len(out) == 2
 
 
 def test_bell_distribution_sums_to_total_and_is_symmetric():
-    dl = day_length_hours(50.5, 345)  # Dezember: kurz
+    dl = day_length_hours(50.5, 345)  # December: short
     assert 7 < dl < 9
     vals = distribute_daily(4.0, 12.5, dl)
     assert sum(vals) == pytest.approx(4.0)

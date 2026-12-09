@@ -1,22 +1,22 @@
-"""Planer: findet den guenstigsten Lade-/Halteplan fuer den Heimspeicher.
+"""Planner: finds the cheapest charge/hold plan for the home battery.
 
-Idee in einem Satz: Fuer jede Stunde des Planungshorizonts wird zwischen drei
-Betriebsarten gewaehlt, und zwar so, dass die Gesamtkosten (Netzbezug minus
-Einspeiseerloes plus Verschleiss) minimal werden.
+The idea in one sentence: for every hour of the planning horizon one of three
+operating modes is chosen so that the total cost (grid import minus feed-in
+revenue plus wear) is minimal.
 
-Betriebsarten
--------------
-``N`` Normalbetrieb   Der Speicher deckt den Hausverbrauch ab und nimmt PV-Ueberschuss auf.
-``I`` Idle / Halten   Der Speicher wird NICHT entladen (Haus bezieht aus dem Netz),
-                      PV-Ueberschuss darf ihn aber weiter laden. Sinnvoll, wenn
-                      der Strom jetzt billig ist und spaeter teuer wird.
-``B`` Beladen         Der Speicher wird zusaetzlich aus dem Netz geladen.
+Modes
+-----
+``N`` Normal       The battery covers the house load and absorbs PV surplus.
+``H`` Hold         The battery is NOT discharged (the house draws from the
+                   grid), but PV surplus may still charge it. Useful when
+                   power is cheap now and expensive later.
+``C`` Grid charge  The battery is additionally charged from the grid.
 
-Das Verfahren ist die klassische dynamische Programmierung ueber den Ladestand
-(rueckwaerts rechnen, vorwaerts den Plan ablesen). Es findet damit das globale
-Optimum und nicht nur eine Naeherung aus einzelnen Regeln.
+The method is classic dynamic programming over the state of charge (compute
+backwards, read the plan forwards). It finds the global optimum rather than an
+approximation built from individual rules.
 
-Dieses Modul kennt weder Home Assistant noch Uhrzeiten ausser ``datetime``.
+This module knows neither Home Assistant nor time zones beyond ``datetime``.
 """
 
 from __future__ import annotations
@@ -28,49 +28,49 @@ from datetime import date, datetime, timedelta, tzinfo
 from typing import Sequence
 
 NORMAL = "N"
-IDLE = "I"
-CHARGE = "B"
+HOLD = "H"
+CHARGE = "C"
 
-MODE_NAMES = {NORMAL: "Normalbetrieb", IDLE: "Halten", CHARGE: "Netzladen"}
+MODE_NAMES = {NORMAL: "Normal", HOLD: "Hold", CHARGE: "Grid charge"}
 
 _EPS = 1e-9
 _HOUR = timedelta(hours=1)
-# Ein Alternativplan muss mindestens so viel guenstiger sein, sonst bleibt es bei N.
+# An alternative plan must be at least this much cheaper, otherwise N is kept.
 _TIE_EPS = 1e-6
 
 
 @dataclass(frozen=True)
 class BatteryParams:
-    """Physikalische und wirtschaftliche Parameter des Speichers."""
+    """Physical and economic parameters of the battery."""
 
     capacity_kwh: float = 11.2
     max_charge_kw: float = 6.0
     max_discharge_kw: float = 6.0
-    #: Wirkungsgrad Laden+Entladen zusammen (0.90 = 10 % Verlust pro Zyklus)
+    #: Combined charge+discharge efficiency (0.90 = 10 % loss per cycle)
     round_trip_efficiency: float = 0.90
-    #: Nicht entladbare Reserve in kWh (z. B. 10 % Notstrom)
+    #: Reserve that must not be discharged, in kWh (e.g. 10 % backup power)
     reserve_kwh: float = 0.0
-    #: Verschleiss je aus dem Netz geladener kWh (EUR)
+    #: Wear per kWh charged from the grid (EUR)
     wear_cost_per_kwh: float = 0.02
-    #: Verguetung fuer eingespeisten PV-Ueberschuss (EUR/kWh)
+    #: Feed-in tariff for exported PV surplus (EUR/kWh)
     feed_in_tariff: float = 0.08
-    #: Plan nur aktivieren, wenn er mindestens so viel spart (EUR)
+    #: Only activate a plan if it saves at least this much (EUR)
     min_saving_eur: float = 0.05
 
     @property
     def eta(self) -> float:
-        """Wirkungsgrad je Richtung."""
+        """Efficiency per direction."""
         return math.sqrt(self.round_trip_efficiency)
 
 
 @dataclass(frozen=True)
 class Slot:
-    """Eine Stunde mit den erwarteten Werten."""
+    """One hour with its expected values."""
 
     start: datetime
-    price: float  # EUR/kWh Netzbezug (brutto, inkl. Abgaben)
-    pv_kwh: float  # erwartete PV-Erzeugung in dieser Stunde
-    load_kwh: float  # erwarteter Hausverbrauch in dieser Stunde
+    price: float  # EUR/kWh grid import (gross, incl. taxes and levies)
+    pv_kwh: float  # expected PV generation in this hour
+    load_kwh: float  # expected house consumption in this hour
 
 
 @dataclass(frozen=True)
@@ -107,14 +107,14 @@ class Plan:
         return sum(s.grid_charge_kwh for s in self.slots)
 
     def mode_at(self, when: datetime) -> str:
-        """Betriebsart der Stunde, in die ``when`` faellt ('N' wenn unbekannt)."""
+        """Mode of the hour containing ``when`` ('N' if unknown)."""
         for s in self.slots:
             if s.start <= when < s.start + _HOUR:
                 return s.mode
         return NORMAL
 
     def day_string(self, day: date, tz: tzinfo | None = None) -> str:
-        """24 Zeichen fuer einen Kalendertag ('-' = nicht im Plan)."""
+        """24 characters for one calendar day ('-' = not part of the plan)."""
         chars = ["-"] * 24
         for s in self.slots:
             local = s.start.astimezone(tz) if tz else s.start
@@ -124,7 +124,7 @@ class Plan:
 
 
 # --------------------------------------------------------------------------- #
-# Physik eines Stundenschritts
+# Physics of a one-hour step
 # --------------------------------------------------------------------------- #
 def step_hour(
     p: BatteryParams,
@@ -133,17 +133,17 @@ def step_hour(
     mode: str,
     grid_request_kwh: float = 0.0,
 ) -> tuple[float, float, float]:
-    """Simuliert eine Stunde.
+    """Simulate one hour.
 
-    Rueckgabe: (neuer Ladestand kWh, Kosten EUR, tatsaechlich geladene Netz-kWh).
-    Kosten sind positiv = Geld ausgegeben, negativ = Erloes.
+    Returns (new state of charge in kWh, cost in EUR, grid kWh actually charged).
+    Cost is positive = money spent, negative = revenue.
     """
     eta = p.eta
     net = slot.load_kwh - slot.pv_kwh
     surplus = max(-net, 0.0)
     deficit = max(net, 0.0)
 
-    room_grid_side = max((p.capacity_kwh - soc) / eta, 0.0)  # was noch hineinpasst
+    room_grid_side = max((p.capacity_kwh - soc) / eta, 0.0)  # what still fits in
     charge_pv = min(surplus, room_grid_side, p.max_charge_kw)
     export = surplus - charge_pv
 
@@ -178,13 +178,13 @@ def step_hour(
 
 
 # --------------------------------------------------------------------------- #
-# Dynamische Programmierung
+# Dynamic programming
 # --------------------------------------------------------------------------- #
 def default_end_value(slots: Sequence[Slot], p: BatteryParams) -> float:
-    """Wert einer kWh, die am Ende des Horizonts noch im Speicher ist.
+    """Value of one kWh still in the battery at the end of the horizon.
 
-    Ohne diesen Wert wuerde der Planer den Speicher am Ende "leer verschenken".
-    Wir bewerten sie mit dem mittleren Preis, den sie ersetzen koennte.
+    Without this value the planner would "give away" an empty battery at the
+    end. It is valued at the median price it could replace.
     """
     if not slots:
         return 0.0
@@ -192,10 +192,10 @@ def default_end_value(slots: Sequence[Slot], p: BatteryParams) -> float:
 
 
 def _actions(p: BatteryParams, slot: Slot, soc: float, g_step: float):
-    """Alle sinnvollen Entscheidungen fuer diese Stunde und diesen Ladestand."""
+    """All sensible decisions for this hour and this state of charge."""
     yield NORMAL, 0.0
     if slot.load_kwh - slot.pv_kwh > _EPS:
-        yield IDLE, 0.0
+        yield HOLD, 0.0
     eta = p.eta
     surplus = max(slot.pv_kwh - slot.load_kwh, 0.0)
     room = (p.capacity_kwh - soc) / eta - min(surplus, p.max_charge_kw)
@@ -206,7 +206,7 @@ def _actions(p: BatteryParams, slot: Slot, soc: float, g_step: float):
     while g < limit - _EPS:
         yield CHARGE, g
         g += g_step
-    yield CHARGE, limit  # "bis voll bzw. Maximalleistung"
+    yield CHARGE, limit  # "until full" or maximum power
 
 
 def plan_battery(
@@ -219,11 +219,11 @@ def plan_battery(
     g_step: float = 0.5,
     tz: tzinfo | None = None,
 ) -> Plan:
-    """Berechnet den kostenminimalen Plan fuer ``slots``."""
+    """Compute the cost-minimal plan for ``slots``."""
     p = params or BatteryParams()
     slots = list(slots)
     if not slots:
-        return Plan([], 0.0, 0.0, 0.0, False, 0.0, "Kein Planungshorizont.", "no_data")
+        return Plan([], 0.0, 0.0, 0.0, False, 0.0, "No planning horizon.", "no_data")
 
     ev = default_end_value(slots, p) if end_value is None else end_value
     n = len(slots)
@@ -232,7 +232,7 @@ def plan_battery(
     def idx_of(soc: float) -> int:
         return min(max(int(round(soc / soc_step)), 0), n_states - 1)
 
-    # Rueckwaerts: V[t][i] = minimale Restkosten ab Stunde t bei Ladestand i.
+    # Backwards: V[t][i] = minimal remaining cost from hour t at charge level i.
     terminal = [-ev * i * soc_step for i in range(n_states)]
     V: list[list[float]] = [[0.0] * n_states for _ in range(n + 1)]
     V[n] = terminal
@@ -250,13 +250,13 @@ def plan_battery(
             for mode, g in _actions(p, slot, soc, g_step):
                 new_soc, cost, _ = step_hour(p, slot, soc, mode, g)
                 total = cost + nxt[idx_of(new_soc)]
-                # Normalbetrieb wird zuerst geprueft; Alternativen muessen echt besser sein.
+                # Normal is checked first; alternatives must be strictly better.
                 if total < best_cost - _TIE_EPS:
                     best_cost, best_act = total, (mode, g)
             cur[i] = best_cost
             pol[i] = best_act
 
-    # Vorwaerts: Plan ablesen.
+    # Forwards: read off the plan.
     soc = min(max(soc_kwh, 0.0), p.capacity_kwh)
     plan_slots: list[PlanSlot] = []
     total_cost = 0.0
@@ -264,7 +264,7 @@ def plan_battery(
         mode, g = policy[t][idx_of(soc)]
         new_soc, cost, charged = step_hour(p, slot, soc, mode, g)
         if mode == CHARGE and charged <= _EPS:
-            mode = NORMAL  # Speicher war schon voll -> nichts zu laden
+            mode = NORMAL  # battery was already full -> nothing to charge
             new_soc, cost, charged = step_hour(p, slot, soc, NORMAL)
         plan_slots.append(
             PlanSlot(slot.start, mode, charged, soc, new_soc, slot.price,
@@ -274,7 +274,7 @@ def plan_battery(
         soc = new_soc
     plan_end_soc = soc
 
-    # Vergleichswert: den ganzen Horizont im Normalbetrieb.
+    # Reference: the whole horizon in normal mode.
     soc = min(max(soc_kwh, 0.0), p.capacity_kwh)
     base_cost = 0.0
     for slot in slots:
@@ -284,7 +284,7 @@ def plan_battery(
 
     plan_value = total_cost - ev * plan_end_soc
     base_value = base_cost - ev * base_end_soc
-    saving = base_value - plan_value  # = Kostenvorteil + Wert der zusaetzlich gespeicherten Energie
+    saving = base_value - plan_value  # = cost advantage + value of the extra stored energy
 
     plan = Plan(
         slots=plan_slots,
@@ -300,7 +300,7 @@ def plan_battery(
         plan.active = False
         plan.reason = "normal_is_best"
     elif saving < p.min_saving_eur:
-        # Gewinn zu klein -> alles auf Normalbetrieb zuruecksetzen.
+        # Gain too small -> reset everything to normal mode.
         plan.reason = "saving_too_small"
         plan.extra["rejected_saving_eur"] = saving
         plan.extra["rejected_mode_string"] = plan.mode_string
@@ -321,39 +321,39 @@ def plan_battery(
 
 
 # --------------------------------------------------------------------------- #
-# Erklaerung in Klartext
+# Plain-language explanation
 # --------------------------------------------------------------------------- #
 def _fmt_time(dt: datetime, first_day: date, tz: tzinfo | None) -> str:
     local = dt.astimezone(tz) if tz else dt
     day = ""
     delta = (local.date() - first_day).days
     if delta == 1:
-        day = "morgen "
+        day = "tomorrow "
     elif delta > 1:
         day = local.strftime("%d.%m. ")
     return f"{day}{local:%H:%M}"
 
 
 def explain(plan: Plan, tz: tzinfo | None = None) -> str:
-    """Kurze deutsche Erklaerung, warum der Plan so aussieht."""
+    """Short English explanation of why the plan looks the way it does."""
     if not plan.slots:
-        return "Kein Planungshorizont."
+        return "No planning horizon."
     first = plan.slots[0].start
     first_day = (first.astimezone(tz) if tz else first).date()
 
     if not plan.active:
         if plan.reason == "saving_too_small":
             return (
-                "Normalbetrieb: Der beste Plan "
-                f"({plan.extra.get('rejected_mode_string', '')}) wuerde nur "
-                f"{plan.extra.get('rejected_saving_eur', 0):.2f} EUR sparen - "
-                "das liegt unter der Mindestersparnis."
+                "Normal mode: the best plan "
+                f"({plan.extra.get('rejected_mode_string', '')}) would only save "
+                f"{plan.extra.get('rejected_saving_eur', 0):.2f} EUR, "
+                "which is below the minimum saving."
             )
         prices = [s.price for s in plan.slots]
         return (
-            "Normalbetrieb: Laden aus dem Netz lohnt sich im Planungszeitraum nicht "
-            f"(Preisspanne {min(prices) * 100:.1f}-{max(prices) * 100:.1f} ct/kWh, "
-            "nach Verlusten und Verschleiss bleibt nichts uebrig)."
+            "Normal mode: grid charging is not worthwhile in the planning period "
+            f"(price range {min(prices) * 100:.1f}-{max(prices) * 100:.1f} ct/kWh, "
+            "nothing is left after losses and wear)."
         )
 
     parts: list[str] = []
@@ -371,19 +371,19 @@ def explain(plan: Plan, tz: tzinfo | None = None) -> str:
             if mode == CHARGE:
                 kwh = sum(s.grid_charge_kwh for s in block)
                 avg = sum(s.price * s.grid_charge_kwh for s in block) / max(kwh, _EPS)
-                parts.append(f"Netzladen {span}: {kwh:.1f} kWh zu Ø {avg * 100:.1f} ct/kWh")
+                parts.append(f"Grid charge {span}: {kwh:.1f} kWh at avg {avg * 100:.1f} ct/kWh")
             else:
-                parts.append(f"Halten {span} (Speicher nicht entladen)")
+                parts.append(f"Hold {span} (battery not discharged)")
         i = j + 1
 
     return (
         "; ".join(parts)
-        + f". Erwarteter Vorteil gegenueber Normalbetrieb: {plan.saving_eur:.2f} EUR."
+        + f". Expected advantage over normal mode: {plan.saving_eur:.2f} EUR."
     )
 
 
 # --------------------------------------------------------------------------- #
-# Slots aus Rohdaten bauen
+# Build slots from raw data
 # --------------------------------------------------------------------------- #
 def build_slots(
     starts: Sequence[datetime],
@@ -391,7 +391,7 @@ def build_slots(
     pv_kwh: Sequence[float],
     load_kwh: Sequence[float],
 ) -> list[Slot]:
-    """Bequemer Konstruktor, prueft gleiche Laenge."""
+    """Convenience constructor that checks for equal lengths."""
     if not (len(starts) == len(prices) == len(pv_kwh) == len(load_kwh)):
-        raise ValueError("starts, prices, pv_kwh und load_kwh muessen gleich lang sein")
+        raise ValueError("starts, prices, pv_kwh and load_kwh must have the same length")
     return [Slot(*row) for row in zip(starts, prices, pv_kwh, load_kwh)]

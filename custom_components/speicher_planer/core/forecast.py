@@ -1,4 +1,4 @@
-"""Rohdaten (Preise, PV-Prognose) auf ein einheitliches Stundenraster bringen."""
+"""Bring raw data (prices, PV forecast) onto a uniform hourly grid."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from typing import Iterable, Mapping
 
 
 def hour_key(dt: datetime) -> int:
-    """Stunden seit 1970 (UTC). Unabhaengig von Zeitzone und Sommerzeit."""
+    """Hours since 1970 (UTC). Independent of time zone and daylight saving."""
     return int(dt.timestamp() // 3600)
 
 
 def aggregate_hourly_mean(points: Iterable[tuple[datetime, float]]) -> dict[int, float]:
-    """Mittelt beliebig fein aufgeloeste Werte (z. B. 15-Minuten-Preise) je Stunde."""
+    """Average values of any resolution (e.g. 15-minute prices) per hour."""
     acc: dict[int, list[float]] = defaultdict(list)
     for dt, v in points:
         if v is None:
@@ -24,7 +24,7 @@ def aggregate_hourly_mean(points: Iterable[tuple[datetime, float]]) -> dict[int,
 
 
 def aggregate_hourly_sum(points: Iterable[tuple[datetime, float]]) -> dict[int, float]:
-    """Summiert Energiewerte je Stunde (z. B. PV in Wh je 15 Minuten)."""
+    """Sum energy values per hour (e.g. PV in Wh per 15 minutes)."""
     acc: dict[int, float] = defaultdict(float)
     for dt, v in points:
         if v is None:
@@ -34,9 +34,9 @@ def aggregate_hourly_sum(points: Iterable[tuple[datetime, float]]) -> dict[int, 
 
 
 def parse_wh_period(mapping: Mapping[str, float]) -> list[tuple[datetime, float]]:
-    """Liest das Attribut ``wh_period`` (Forecast.Solar / Open-Meteo Solar Forecast).
+    """Read the ``wh_period`` attribute (Forecast.Solar / Open-Meteo Solar Forecast).
 
-    Schluessel sind ISO-Zeitstempel, Werte Wh je Zeitraum.
+    Keys are ISO timestamps, values are Wh per period.
     """
     out: list[tuple[datetime, float]] = []
     for k, v in mapping.items():
@@ -51,10 +51,10 @@ def parse_wh_period(mapping: Mapping[str, float]) -> list[tuple[datetime, float]
 
 
 # --------------------------------------------------------------------------- #
-# Fallback: PV-Tagesenergie ohne Stundenwerte auf Stunden verteilen
+# Fallback: spread a daily PV energy value over the hours
 # --------------------------------------------------------------------------- #
 def day_length_hours(latitude_deg: float, day_of_year: int) -> float:
-    """Astronomische Tageslaenge in Stunden (einfache Naeherung)."""
+    """Astronomical day length in hours (simple approximation)."""
     decl = math.radians(23.44) * math.sin(2 * math.pi * (day_of_year - 81) / 365)
     lat = math.radians(latitude_deg)
     x = -math.tan(lat) * math.tan(decl)
@@ -63,7 +63,7 @@ def day_length_hours(latitude_deg: float, day_of_year: int) -> float:
 
 
 def bell_weights(solar_noon: float, day_length: float) -> list[float]:
-    """24 Gewichte (Summe 1) mit Sinus-Glocke zwischen Sonnenauf- und -untergang."""
+    """24 weights (sum 1) with a sine bell between sunrise and sunset."""
     rise = solar_noon - day_length / 2
     sset = solar_noon + day_length / 2
     w = []
@@ -80,5 +80,5 @@ def bell_weights(solar_noon: float, day_length: float) -> list[float]:
 
 
 def distribute_daily(total_kwh: float, solar_noon: float, day_length: float) -> list[float]:
-    """Verteilt eine Tages-PV-Energie (kWh) auf 24 lokale Stunden."""
+    """Spread a daily PV energy (kWh) over 24 local hours."""
     return [total_kwh * w for w in bell_weights(solar_noon, day_length)]

@@ -1,7 +1,7 @@
-"""Speicher-Planer: berechnet einen Lade-/Halteplan fuer den Heimspeicher.
+"""Storage planner: computes a charge/hold plan for the home battery.
 
-Nur Showcase: Die Integration liest Daten und liefert Sensoren. Sie steuert
-keine Geraete (auch nicht den E3DC).
+Showcase only: the integration reads data and provides sensors. It does not
+control any device (including the E3DC).
 """
 
 from __future__ import annotations
@@ -9,13 +9,13 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 
 from .const import DOMAIN, SERVICE_RECALCULATE
-from .coordinator import SpeicherPlanerConfigEntry, SpeicherPlanerCoordinator
+from .coordinator import StoragePlannerConfigEntry, StoragePlannerCoordinator
 
 PLATFORMS = ["sensor"]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: SpeicherPlanerConfigEntry) -> bool:
-    coordinator = SpeicherPlanerCoordinator(hass, entry)
+async def async_setup_entry(hass: HomeAssistant, entry: StoragePlannerConfigEntry) -> bool:
+    coordinator = StoragePlannerCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
@@ -32,9 +32,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SpeicherPlanerConfigEntr
                     plan = e.runtime_data.data
                     if plan is not None:
                         result = {
-                            "modus": plan.mode_string,
-                            "ersparnis_eur": round(plan.saving_eur, 3),
-                            "erklaerung": plan.explanation,
+                            "mode": plan.mode_string,
+                            "saving_eur": round(plan.saving_eur, 3),
+                            "explanation": plan.explanation,
                         }
             return result
 
@@ -45,11 +45,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: SpeicherPlanerConfigEntr
     return True
 
 
-async def _reload_on_options(hass: HomeAssistant, entry: SpeicherPlanerConfigEntry) -> None:
+async def _reload_on_options(hass: HomeAssistant, entry: StoragePlannerConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: SpeicherPlanerConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: StoragePlannerConfigEntry) -> bool:
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok and not hass.config_entries.async_loaded_entries(DOMAIN):
         hass.services.async_remove(DOMAIN, SERVICE_RECALCULATE)

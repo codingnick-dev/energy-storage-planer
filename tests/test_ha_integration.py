@@ -1,4 +1,4 @@
-"""Integrationstest gegen echtes Home Assistant (braucht pytest-homeassistant-custom-component)."""
+"""Integration test against real Home Assistant (needs pytest-homeassistant-custom-component)."""
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -16,14 +16,14 @@ from custom_components.speicher_planer.core.profile import build_load_profile
 
 
 def _prices(now):
-    """Heute+morgen, 15-Minuten-Raster, 04:00-05:00 morgen ist billig."""
+    """Today+tomorrow, 15-minute grid, 04:00-05:00 tomorrow is cheap."""
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     out = []
     for q in range(96 * 2):
         t = start + timedelta(minutes=15 * q)
         price = 0.15 if (t.day != start.day and t.hour == 4) else 0.30
         out.append({"start_time": t.isoformat(), "price": price})
-    return {"prices": {"Zuhause": out}}
+    return {"prices": {"Home": out}}
 
 
 async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_custom_integrations):
@@ -35,9 +35,9 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
         hass.services.async_register("tibber", "get_prices", fake_prices,
                                      supports_response=SupportsResponse.ONLY)
         hass.states.async_set("sensor.soc", "5", {"unit_of_measurement": "%"})
-        hass.states.async_set("sensor.pv_heute", "0.5", {"unit_of_measurement": "kWh"})
-        hass.states.async_set("sensor.pv_morgen", "1.0", {"unit_of_measurement": "kWh"})
-        hass.states.async_set("sensor.last", "400", {"unit_of_measurement": "W"})
+        hass.states.async_set("sensor.pv_today", "0.5", {"unit_of_measurement": "kWh"})
+        hass.states.async_set("sensor.pv_tomorrow", "1.0", {"unit_of_measurement": "kWh"})
+        hass.states.async_set("sensor.load", "400", {"unit_of_measurement": "W"})
 
         prof = build_load_profile([(now - timedelta(hours=i), 0.5) for i in range(200)])
 
@@ -45,16 +45,16 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
             return prof
 
         entry = MockConfigEntry(domain=DOMAIN, data={
-            "soc_entity": "sensor.soc", "load_entity": "sensor.last",
-            "pv_today_entity": "sensor.pv_heute", "pv_tomorrow_entity": "sensor.pv_morgen"})
+            "soc_entity": "sensor.soc", "load_entity": "sensor.load",
+            "pv_today_entity": "sensor.pv_today", "pv_tomorrow_entity": "sensor.pv_tomorrow"})
         entry.add_to_hass(hass)
-        with patch("custom_components.speicher_planer.coordinator.SpeicherPlanerCoordinator._build_profile", fake_profile):
+        with patch("custom_components.speicher_planer.coordinator.StoragePlannerCoordinator._build_profile", fake_profile):
             assert await hass.config_entries.async_setup(entry.entry_id)
             await hass.async_block_till_done()
 
         plan = entry.runtime_data.data
         assert plan.active, plan.explanation
-        assert "B" in plan.mode_string
+        assert "C" in plan.mode_string
         from homeassistant.helpers import entity_registry as er
         reg = er.async_get(hass)
 
@@ -63,33 +63,33 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
             assert ent, key
             return hass.states.get(ent)
 
-        assert float(state_of("ersparnis").state) > 0
-        modus = state_of("modus")
-        assert modus.state in ("normal", "halten", "laden")
-        assert len(modus.attributes["stunden"]) >= 12
-        for k in ("modus_code", "netzladen_kwh_diese_stunde", "ziel_soc_ende_stunde_prozent",
-                  "naechster_modus", "naechster_wechsel", "plan_aktiv"):
-            assert k in modus.attributes, k
-        assert modus.attributes["plan_aktiv"] is True
-        assert modus.attributes["naechster_modus"] == "laden"
-        assert len(state_of("plan_morgen").state) == 24
-        assert state_of("erklaerung").state.startswith("Netzladen")
-        for key in ("plan_heute", "ladebedarf"):
+        assert float(state_of("saving").state) > 0
+        mode = state_of("mode")
+        assert mode.state in ("normal", "hold", "grid_charge")
+        assert len(mode.attributes["hours"]) >= 12
+        for k in ("mode_code", "grid_charge_kwh_this_hour", "target_soc_end_of_hour_pct",
+                  "next_mode", "next_change", "plan_active"):
+            assert k in mode.attributes, k
+        assert mode.attributes["plan_active"] is True
+        assert mode.attributes["next_mode"] == "grid_charge"
+        assert len(state_of("plan_tomorrow").state) == 24
+        assert state_of("explanation").state.startswith("Grid charge")
+        for key in ("plan_today", "grid_charge"):
             assert state_of(key).state not in ("unknown", "unavailable")
 
 
 async def test_profile_from_real_statistics(recorder_mock, hass: HomeAssistant, enable_custom_integrations):
-    """Prueft den riskantesten Teil: Verbrauchsprofil aus der echten Recorder-Statistik."""
+    """Checks the riskiest part: load profile from the real recorder statistics."""
     from homeassistant.components.recorder.models import StatisticData, StatisticMetaData, StatisticMeanType
     from homeassistant.components.recorder.statistics import async_import_statistics
     from homeassistant.components.recorder import get_instance
     from homeassistant.util import dt as dt_util
-    from custom_components.speicher_planer.coordinator import SpeicherPlanerCoordinator
+    from custom_components.speicher_planer.coordinator import StoragePlannerCoordinator
 
     now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
-    meta = StatisticMetaData(mean_type=StatisticMeanType.ARITHMETIC, has_sum=False, name="Last", source="recorder",
-                             statistic_id="sensor.last", unit_of_measurement="W", unit_class="power")
-    # 10 Tage lang jede Stunde 600 W, um 18 Uhr lokal 2000 W
+    meta = StatisticMetaData(mean_type=StatisticMeanType.ARITHMETIC, has_sum=False, name="Load", source="recorder",
+                             statistic_id="sensor.load", unit_of_measurement="W", unit_class="power")
+    # 10 days of 600 W every hour, 2000 W at 18:00 local
     stats = []
     for i in range(1, 24 * 10):
         t = now - timedelta(hours=i)
@@ -100,13 +100,13 @@ async def test_profile_from_real_statistics(recorder_mock, hass: HomeAssistant, 
     await async_wait_recording_done(hass)
 
     entry = MockConfigEntry(domain=DOMAIN, data={
-        "soc_entity": "sensor.soc", "load_entity": "sensor.last",
-        "pv_today_entity": "sensor.a", "pv_tomorrow_entity": "sensor.b"})
+        "soc_entity": "sensor.soc", "load_entity": "sensor.load",
+        "pv_today_entity": "sensor.pv_a", "pv_tomorrow_entity": "sensor.pv_b"})
     entry.add_to_hass(hass)
-    coord = SpeicherPlanerCoordinator(hass, entry)
+    coord = StoragePlannerCoordinator(hass, entry)
     prof = await coord._build_profile(dt_util.now())
     t18 = dt_util.now().replace(hour=18, minute=0)
     t03 = dt_util.now().replace(hour=3, minute=0)
-    assert prof.expected(t18) == pytest.approx(2.0)   # 2000 W -> 2 kWh in der Stunde
+    assert prof.expected(t18) == pytest.approx(2.0)   # 2000 W -> 2 kWh in the hour
     assert prof.expected(t03) == pytest.approx(0.6)
-    assert coord.profile_info["quelle"] == "Stundenmittel Leistung"
+    assert coord.profile_info["source"] == "hourly mean power"

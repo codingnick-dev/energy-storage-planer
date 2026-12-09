@@ -23,13 +23,13 @@ Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Akt
 
 | Sensor | Inhalt |
 |---|---|
-| Aktueller Modus | `normal` / `halten` / `laden`; Das ist der Sensor für eine spätere Steuerlogik. Attribute: `modus_code` (N/I/B), `netzladen_kwh_diese_stunde`, `ziel_soc_ende_stunde_prozent`, `naechster_modus`, `naechster_wechsel`, `plan_aktiv` und `stunden` mit dem ganzen Plan (Preis, PV, Verbrauch, Ladestand je Stunde) |
-| Plan heute / Plan morgen | 24 Zeichen, eines je Stunde: `N` Normal, `I` Halten, `B` Netzladen, `-` nicht im Plan |
+| Aktueller Modus | `normal` / `hold` / `grid_charge`; Das ist der Sensor für eine spätere Steuerlogik. Attribute: `mode_code` (N/H/C), `grid_charge_kwh_this_hour`, `target_soc_end_of_hour_pct`, `next_mode`, `next_change`, `plan_active` und `hours` mit dem ganzen Plan (Preis, PV, Verbrauch, Ladestand je Stunde) |
+| Plan heute / Plan morgen | 24 Zeichen, eines je Stunde: `N` Normal, `H` Hold (Halten), `C` Grid charge (Netzladen), `-` nicht im Plan |
 | Erwartete Ersparnis | EUR gegenüber „immer Normalbetrieb“ |
 | Geplantes Netzladen | kWh, die im Plan aus dem Netz geladen werden |
-| Erklärung | Klartext, z. B. „Netzladen morgen 03:00-05:00: 11,8 kWh zu Ø 18,0 ct/kWh …“ oder warum *nicht* geladen wird |
+| Erklärung | Klartext, z. B. „Grid charge tomorrow 03:00-05:00: 11.8 kWh at avg 18.0 ct/kWh …“ (der Text ist englisch) oder warum *nicht* geladen wird |
 
-Aktion `speicher_planer.neu_berechnen` rechnet sofort neu und liefert Modus, Ersparnis und Erklärung zurück (Entwicklerwerkzeuge → Aktionen, nur Berechnung, es wird nichts gesteuert).
+Aktion `speicher_planer.recalculate` rechnet sofort neu und liefert Modus, Ersparnis und Erklärung zurück (Entwicklerwerkzeuge → Aktionen, nur Berechnung, es wird nichts gesteuert).
 
 ## Wie der Planer entscheidet
 
@@ -48,7 +48,7 @@ Einmalig installieren: [`uv`](https://docs.astral.sh/uv/) (Windows: `winget inst
 ```bat
 npm run test        :: alle Tests inkl. Integrationstest in echtem Home Assistant (erster Lauf lädt viel)
 npm run test:core   :: nur die schnellen Planer-Tests
-npm run simulate -- --soc 20 --verschleiss 5   :: Planer mit Beispieldaten ansehen
+npm run simulate -- --soc 20 --wear 5   :: Planer mit Beispieldaten ansehen
 npm run package     :: baut dist/speicher_planer.zip
 ```
 

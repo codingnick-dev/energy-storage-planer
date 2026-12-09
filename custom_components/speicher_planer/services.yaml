@@ -1,3 +1,3 @@
-neu_berechnen:
-  name: Plan neu berechnen
-  description: Berechnet den Speicherplan sofort neu (liest Preise, Prognose und Ladestand frisch ein).
+recalculate:
+  name: Recalculate plan
+  description: Recalculates the storage plan immediately (reads prices, forecast and state of charge afresh).

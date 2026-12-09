@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baut dist/speicher_planer.zip (Ordner speicher_planer, zum Entpacken in custom_components)."""
+"""Build dist/speicher_planer.zip (folder speicher_planer, to unpack into custom_components)."""
 import zipfile
 from pathlib import Path
 
@@ -11,4 +11,4 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for f in sorted(src.rglob("*")):
         if f.is_file() and "__pycache__" not in f.parts:
             z.write(f, Path("speicher_planer") / f.relative_to(src))
-print(f"Gebaut: {out}")
+print(f"Built: {out}")

@@ -1,7 +1,7 @@
-"""Koordinator: sammelt Eingangsdaten, ruft den Planer auf, haelt das Ergebnis.
+"""Coordinator: gathers input data, calls the planner and holds the result.
 
-WICHTIG: Diese Integration STEUERT NICHTS. Sie liest nur Sensoren und den
-Tibber-Preisdienst und stellt einen Plan als Sensoren bereit ("Showcase").
+IMPORTANT: this integration CONTROLS NOTHING. It only reads sensors and the
+Tibber price action and exposes a plan as sensors ("showcase").
 """
 
 from __future__ import annotations
@@ -36,23 +36,23 @@ from .core.profile import LoadProfile, build_load_profile
 _LOGGER = logging.getLogger(__name__)
 _HOUR = timedelta(hours=1)
 
-type SpeicherPlanerConfigEntry = ConfigEntry["SpeicherPlanerCoordinator"]
+type StoragePlannerConfigEntry = ConfigEntry["StoragePlannerCoordinator"]
 
 
 def _num(state_obj, name: str) -> float:
-    """Zahl aus einem Zustand, sonst verstaendlicher Fehler."""
+    """Number from a state, otherwise a readable error."""
     if state_obj is None or state_obj.state in ("unknown", "unavailable", ""):
-        raise UpdateFailed(f"{name} ist nicht verfuegbar")
+        raise UpdateFailed(f"{name} is not available")
     try:
         return float(state_obj.state)
     except ValueError as err:
-        raise UpdateFailed(f"{name} hat keinen Zahlenwert: {state_obj.state}") from err
+        raise UpdateFailed(f"{name} has no numeric value: {state_obj.state}") from err
 
 
-class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
-    config_entry: SpeicherPlanerConfigEntry
+class StoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
+    config_entry: StoragePlannerConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: SpeicherPlanerConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: StoragePlannerConfigEntry) -> None:
         self._cfg = {**DEFAULTS, **entry.data, **entry.options}
         super().__init__(
             hass,
@@ -88,7 +88,7 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
         now = dt_util.now()
         base = now.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
 
-        soc_pct = _num(self.hass.states.get(c[CONF_SOC_ENTITY]), "Ladestand-Sensor")
+        soc_pct = _num(self.hass.states.get(c[CONF_SOC_ENTITY]), "State-of-charge sensor")
         soc_kwh = p.capacity_kwh * min(max(soc_pct, 0.0), 100.0) / 100
 
         prices = await self._fetch_prices(now)
@@ -100,16 +100,16 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
             start = base + i * _HOUR
             k = hour_key(start)
             if k not in prices:
-                break  # ab hier kennen wir keine Preise mehr
+                break  # no prices known beyond this point
             local = start.astimezone(tz)
             slots.append(
                 Slot(start=local, price=prices[k], pv_kwh=pv.get(k, 0.0),
                      load_kwh=profile.expected(local))
             )
         if len(slots) < 2:
-            raise UpdateFailed("Zu wenige Preise vorhanden (Tibber-Preise fehlen)")
+            raise UpdateFailed("Too few prices available (Tibber prices missing)")
 
-        # Die laufende Stunde ist schon teilweise vorbei -> anteilig rechnen.
+        # The current hour is already partly over -> calculate pro rata.
         frac = 1 - now.minute / 60
         s0 = slots[0]
         slots[0] = Slot(s0.start, s0.price, s0.pv_kwh * frac, s0.load_kwh * frac)
@@ -134,8 +134,8 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
                  "end": end.strftime("%Y-%m-%d %H:%M:%S")},
                 blocking=True, return_response=True,
             )
-        except Exception as err:  # noqa: BLE001 - jede Stoerung -> klare Meldung
-            raise UpdateFailed(f"tibber.get_prices fehlgeschlagen: {err}") from err
+        except Exception as err:  # noqa: BLE001 - any failure -> clear message
+            raise UpdateFailed(f"tibber.get_prices failed: {err}") from err
 
         points: list[tuple[datetime, float]] = []
         for entries in (resp or {}).get("prices", {}).values():
@@ -145,18 +145,18 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
                     dt = dt.replace(tzinfo=dt_util.get_default_time_zone())
                 points.append((dt, float(e["price"])))
         if not points:
-            raise UpdateFailed("tibber.get_prices lieferte keine Preise")
+            raise UpdateFailed("tibber.get_prices returned no prices")
         return aggregate_hourly_mean(points)
 
     # ------------------------------------------------------------------ #
     def _pv_hourly(self, now: datetime, tz) -> dict[int, float]:
-        """PV-Prognose je Stunde in kWh (Schluessel = hour_key)."""
+        """PV forecast per hour in kWh (key = hour_key)."""
         c = self._cfg
         out: dict[int, float] = {}
         for offset, ent in ((0, c[CONF_PV_TODAY_ENTITY]), (1, c[CONF_PV_TOMORROW_ENTITY])):
             st = self.hass.states.get(ent)
             if st is None or st.state in ("unknown", "unavailable"):
-                _LOGGER.warning("PV-Prognose %s nicht verfuegbar, rechne mit 0", ent)
+                _LOGGER.warning("PV forecast %s not available, assuming 0", ent)
                 continue
             day = (now + timedelta(days=offset)).date()
 
@@ -166,7 +166,7 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
                     out[k] = out.get(k, 0.0) + wh / 1000
                 continue
 
-            # Fallback: Tagessumme als Glocke ueber den Tag verteilen.
+            # Fallback: spread the daily total as a bell curve over the day.
             total = float(st.state)
             unit = st.attributes.get("unit_of_measurement", "kWh")
             total = total / 1000 if unit == "Wh" else total * 1000 if unit == "MWh" else total
@@ -192,8 +192,8 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
                 self._profile_built = now
             except Exception as err:  # noqa: BLE001
                 if self._profile is None:
-                    raise UpdateFailed(f"Verbrauchsprofil nicht berechenbar: {err}") from err
-                _LOGGER.warning("Profil-Update fehlgeschlagen, nutze altes Profil: %s", err)
+                    raise UpdateFailed(f"Load profile could not be computed: {err}") from err
+                _LOGGER.warning("Profile update failed, using old profile: %s", err)
         assert self._profile is not None
         return self._profile
 
@@ -208,7 +208,7 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
             meta = get_metadata(self.hass, statistic_ids={ent})
             if ent not in meta:
                 raise ValueError(
-                    f"Keine Langzeitstatistik fuer {ent} (Sensor braucht state_class)"
+                    f"No long-term statistics for {ent} (sensor needs a state_class)"
                 )
             m = meta[ent][1]
             rows = statistics_during_period(
@@ -218,10 +218,10 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
 
         m, rows = await instance.async_add_executor_job(_query)
         unit = (m.get("unit_of_measurement") or "").strip()
-        use_change = unit in ("Wh", "kWh", "MWh")  # Zaehler -> Differenz, Leistung -> Mittel
+        use_change = unit in ("Wh", "kWh", "MWh")  # meter -> difference, power -> mean
         factor = {"Wh": 1e-3, "kWh": 1.0, "MWh": 1e3, "W": 1e-3, "kW": 1.0, "MW": 1e3}.get(unit)
         if factor is None:
-            raise ValueError(f"Unbekannte Einheit {unit!r} an {ent}")
+            raise ValueError(f"Unknown unit {unit!r} on {ent}")
 
         tz = dt_util.get_default_time_zone()
         samples: list[tuple[datetime, float]] = []
@@ -231,16 +231,16 @@ class SpeicherPlanerCoordinator(DataUpdateCoordinator[Plan]):
                 continue
             t = r["start"]
             if isinstance(t, (int, float)):
-                t = t / 1000 if t > 1e11 else t  # Millisekunden oder Sekunden
+                t = t / 1000 if t > 1e11 else t  # milliseconds or seconds
                 t = datetime.fromtimestamp(t, tz=timezone.utc)
             samples.append((t.astimezone(tz), float(val) * factor))
 
         prof = build_load_profile(samples)
         self.profile_info = {
-            "quelle": "Zaehlerdifferenz" if use_change else "Stundenmittel Leistung",
-            "stunden_historie": prof.sample_count,
-            "median_gesamt_kwh_h": round(prof.overall, 3),
+            "source": "meter difference" if use_change else "hourly mean power",
+            "history_hours": prof.sample_count,
+            "median_overall_kwh_h": round(prof.overall, 3),
         }
         if prof.sample_count < 24:
-            _LOGGER.warning("Nur %s Stunden Historie fuer das Verbrauchsprofil", prof.sample_count)
+            _LOGGER.warning("Only %s hours of history for the load profile", prof.sample_count)
         return prof

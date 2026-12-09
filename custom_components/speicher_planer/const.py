@@ -1,4 +1,4 @@
-"""Konstanten des Speicher-Planers."""
+"""Constants of the storage planner."""
 
 DOMAIN = "speicher_planer"
 
@@ -30,7 +30,7 @@ DEFAULTS = {
     CONF_HISTORY_DAYS: 56,
 }
 
-# Das Verbrauchsprofil ist teuer (Datenbankabfrage) und aendert sich langsam.
+# The load profile is expensive (database query) and changes slowly.
 PROFILE_REFRESH_HOURS = 6
 
-SERVICE_RECALCULATE = "neu_berechnen"
+SERVICE_RECALCULATE = "recalculate"

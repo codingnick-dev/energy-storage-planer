@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone, date
 import pytest
 
 from core.planner import (
-    BatteryParams, Slot, plan_battery, step_hour, NORMAL, IDLE, CHARGE,
+    BatteryParams, Slot, plan_battery, step_hour, NORMAL, HOLD, CHARGE,
 )
 
 T0 = datetime(2026, 12, 9, 20, 0, tzinfo=timezone.utc)
@@ -27,7 +27,7 @@ def test_flat_prices_stay_normal():
     assert plan.mode_string == "N" * 24
     assert not plan.active
     assert plan.saving_eur == 0.0
-    assert "lohnt sich" in plan.explanation
+    assert "not worthwhile" in plan.explanation
 
 
 def test_charges_in_price_dip_when_battery_empty():
@@ -36,25 +36,25 @@ def test_charges_in_price_dip_when_battery_empty():
     assert plan.saving_eur > 0.1
     charged = [i for i, s in enumerate(plan.slots) if s.mode == CHARGE]
     assert charged and set(charged) <= {8, 9}, plan.mode_string
-    assert "Netzladen" in plan.explanation and "04:00" in plan.explanation
+    assert "Grid charge" in plan.explanation and "04:00" in plan.explanation
 
 
 def test_no_grid_charge_when_pv_will_fill_battery():
-    # Nachts guenstig, aber morgen kommt reichlich PV -> Netzladen waere Verschwendung.
-    pv = [0.0] * 14 + [3.0] * 10  # ab 10:00 viel PV
-    # Speicher hat genug fuer die Nacht (0.1 kWh/h), PV fuellt ihn tagsueber wieder.
+    # Cheap at night, but plenty of PV tomorrow -> grid charging would be wasteful.
+    pv = [0.0] * 14 + [3.0] * 10  # lots of PV from 10:00
+    # Battery has enough for the night (0.1 kWh/h), PV refills it during the day.
     plan = plan_battery(make(night_dip(), load=0.1, pv=pv), soc_kwh=3.0)
     assert plan.total_grid_charge_kwh < 0.3, plan.mode_string
 
 
 def test_full_battery_never_charges():
-    # Ohne Verbrauch bleibt der volle Speicher voll -> es gibt nichts nachzuladen.
+    # Without consumption a full battery stays full -> nothing to recharge.
     plan = plan_battery(make(night_dip(), load=0.0), soc_kwh=11.2)
     assert CHARGE not in plan.mode_string
 
 
 def test_battery_drained_overnight_recharges_in_dip():
-    # Mit Grundlast ist der Speicher bis 04:00 leer -> Laden im Preistief ist richtig.
+    # With base load the battery is empty by 04:00 -> charging in the price dip is right.
     plan = plan_battery(make(night_dip(), load=0.4), soc_kwh=11.2)
     assert CHARGE in plan.mode_string
 
@@ -62,8 +62,8 @@ def test_battery_drained_overnight_recharges_in_dip():
 def test_hold_when_now_cheap_and_later_expensive():
     prices = [0.05, 0.05, 0.60, 0.60, 0.60, 0.60]
     plan = plan_battery(make(prices, load=1.0), soc_kwh=4.0)
-    assert plan.slots[0].mode in (IDLE, CHARGE)
-    assert plan.slots[1].mode in (IDLE, CHARGE)
+    assert plan.slots[0].mode in (HOLD, CHARGE)
+    assert plan.slots[1].mode in (HOLD, CHARGE)
     assert plan.slots[2].mode == NORMAL
     assert plan.saving_eur > 0.5
 
@@ -83,15 +83,15 @@ def test_small_spread_is_rejected_by_threshold():
 
 
 def test_threshold_message_when_saving_too_small():
-    p = BatteryParams(min_saving_eur=10.0)  # absurd hoch
+    p = BatteryParams(min_saving_eur=10.0)  # absurdly high
     plan = plan_battery(make(night_dip(), load=0.5), soc_kwh=0.0, params=p)
     assert plan.mode_string == "N" * 24
     assert plan.reason == "saving_too_small"
-    assert "Mindestersparnis" in plan.explanation
+    assert "minimum saving" in plan.explanation
 
 
 def test_efficiency_matters():
-    # 15 ct -> 30 ct lohnt mit 90 %, aber nicht mit 40 % Wirkungsgrad.
+    # 15 ct -> 30 ct pays off at 90 %, but not at 40 % efficiency.
     prices = night_dip()
     good = plan_battery(make(prices, load=0.5), soc_kwh=0.0, params=BatteryParams(round_trip_efficiency=0.9))
     bad = plan_battery(make(prices, load=0.5), soc_kwh=0.0, params=BatteryParams(round_trip_efficiency=0.4))
@@ -102,7 +102,7 @@ def test_day_string_and_mode_at():
     plan = plan_battery(make(night_dip(), load=0.5), soc_kwh=0.0)
     s = plan.day_string(date(2026, 12, 9))
     assert len(s) == 24
-    assert s[:20] == "-" * 20 and s[20:] == "NNNN"  # 20:00..23:00 vom 9.12.
+    assert s[:20] == "-" * 20 and s[20:] == "NNNN"  # 20:00..23:00 on 9 Dec
     s2 = plan.day_string(date(2026, 12, 10))
     assert len(s2) == 24 and s2[4] == CHARGE or s2[5] == CHARGE
     assert plan.mode_at(T0 + timedelta(hours=8, minutes=30)) == plan.slots[8].mode
@@ -117,12 +117,12 @@ def test_step_hour_energy_balance_basic():
     p = BatteryParams(round_trip_efficiency=1.0, wear_cost_per_kwh=0.0, feed_in_tariff=0.1)
     slot = Slot(T0, 0.3, pv_kwh=2.0, load_kwh=0.5)
     soc, cost, _ = step_hour(p, slot, 5.0, NORMAL)
-    assert soc == pytest.approx(6.5)  # 1.5 kWh Ueberschuss geladen
+    assert soc == pytest.approx(6.5)  # 1.5 kWh surplus charged
     assert cost == pytest.approx(0.0)
     slot = Slot(T0, 0.3, pv_kwh=0.0, load_kwh=1.0)
     soc, cost, _ = step_hour(p, slot, 5.0, NORMAL)
     assert soc == pytest.approx(4.0) and cost == pytest.approx(0.0)
-    soc, cost, _ = step_hour(p, slot, 5.0, IDLE)
+    soc, cost, _ = step_hour(p, slot, 5.0, HOLD)
     assert soc == pytest.approx(5.0) and cost == pytest.approx(0.3)
 
 
@@ -147,7 +147,7 @@ def test_random_plans_respect_physics_and_beat_baseline(seed):
     for s in plan.slots:
         assert -1e-6 <= s.soc_end_kwh <= p.capacity_kwh + 1e-6
         assert s.grid_charge_kwh <= p.max_charge_kw + 1e-6
-    # Optimaler Plan darf nie schlechter sein als Normalbetrieb (kleine Rundungstoleranz).
+    # An optimal plan must never be worse than normal mode (small rounding tolerance).
     assert plan.saving_eur >= -0.05
 
 
