@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import EnergyStoragePlannerConfigEntry, EnergyStoragePlannerCoordinator
-from .core.planner import CHARGE, HOLD, MODE_NAMES, NORMAL, Plan
+from .core.planner import CHARGE, HOLD, MODE_NAMES, NORMAL, Plan, PlanSlot
 
 _MODE_STATE = {NORMAL: "normal", HOLD: "hold", CHARGE: "grid_charge"}
 
@@ -28,19 +28,35 @@ def _current_mode(plan: Plan) -> str:
     return _MODE_STATE[plan.mode_at(dt_util.now())]
 
 
-def _charge_power_w(plan: Plan) -> int:
-    """Power needed to get this hour's planned grid energy in, 0 if not grid charging."""
+def _current_slot(plan: Plan) -> tuple[PlanSlot | None, float]:
+    """The plan entry for the running hour, and how many hours it covers."""
     now = dt_util.now()
     cur = next((x for x in plan.slots if x.start <= now < x.start + timedelta(hours=1)), None)
+    hours = 1.0
+    if cur is not None and cur is plan.slots[0]:
+        # The plan was calculated in the middle of this hour, so less time is left.
+        hours = 1 - datetime.fromisoformat(plan.extra["computed"]).minute / 60
+    return cur, hours
+
+
+def _charge_power_w(plan: Plan) -> int:
+    """Power needed to get this hour's planned grid energy in, 0 if not grid charging."""
+    cur, hours = _current_slot(plan)
     if cur is None or cur.mode != CHARGE:
         return 0
-    hours = 1.0
-    if cur is plan.slots[0]:
-        # The plan was calculated in the middle of this hour, so less time is left.
-        minute = datetime.fromisoformat(plan.extra["computed"]).minute
-        hours = 1 - minute / 60
-    kw = min(cur.grid_charge_kwh / hours, plan.extra["max_charge_kw"])
-    return round(kw * 1000)
+    return round(min(cur.grid_charge_kwh / hours, plan.extra["max_charge_kw"]) * 1000)
+
+
+def _expected_load_w(plan: Plan) -> int | None:
+    """House consumption the planner assumes for this hour, as average power."""
+    cur, hours = _current_slot(plan)
+    return None if cur is None else round(cur.load_kwh / hours * 1000)
+
+
+def _expected_pv_w(plan: Plan) -> int | None:
+    """Solar generation the planner assumes for this hour, as average power."""
+    cur, hours = _current_slot(plan)
+    return None if cur is None else round(cur.pv_kwh / hours * 1000)
 
 
 def _day(plan: Plan, offset: int) -> str:
@@ -63,6 +79,16 @@ SENSORS: tuple[PlanSensorDescription, ...] = (
         key="charge_power", translation_key="charge_power",
         native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT, value_fn=_charge_power_w,
+    ),
+    PlanSensorDescription(
+        key="expected_load", translation_key="expected_load",
+        native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT, value_fn=_expected_load_w,
+    ),
+    PlanSensorDescription(
+        key="expected_pv", translation_key="expected_pv",
+        native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT, value_fn=_expected_pv_w,
     ),
     PlanSensorDescription(
         key="plan_today", translation_key="plan_today", value_fn=lambda p: _day(p, 0)

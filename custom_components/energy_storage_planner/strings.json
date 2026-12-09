@@ -64,6 +64,12 @@
       "saving": {
         "name": "Expected saving"
       },
+      "expected_load": {
+        "name": "Expected house load"
+      },
+      "expected_pv": {
+        "name": "Expected solar power"
+      },
       "charge_power": {
         "name": "Planned charging power"
       },

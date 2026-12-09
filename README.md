@@ -26,6 +26,7 @@ Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Akt
 | Aktueller Modus | `normal` / `hold` / `grid_charge`; Das ist der Sensor für eine spätere Steuerlogik. Attribute: `mode_code` (N/H/C), `grid_charge_kwh_this_hour`, `target_soc_end_of_hour_pct`, `next_mode`, `next_change`, `plan_active` und `hours` mit dem ganzen Plan (Preis, PV, Verbrauch, Ladestand je Stunde) |
 | Plan heute / Plan morgen | 24 Zeichen, eines je Stunde: `N` Normal, `H` Hold (Halten), `C` Grid charge (Netzladen), `-` nicht im Plan |
 | Erwartete Ersparnis | EUR gegenüber „immer Normalbetrieb“ |
+| Erwarteter Verbrauch / Erwartete Solarleistung | Watt, mit denen der Planer für die laufende Stunde rechnet (zum Vergleich mit den echten Werten) |
 | Geplante Ladeleistung | Watt, mit denen in der laufenden Stunde aus dem Netz geladen werden soll; 0, wenn nicht Netzladen |
 | Geplantes Netzladen | kWh, die im Plan aus dem Netz geladen werden |
 | Erklärung | Klartext, z. B. „Grid charge tomorrow 03:00-05:00: 11.8 kWh at avg 18.0 ct/kWh …“ (der Text ist englisch) oder warum *nicht* geladen wird |

@@ -64,6 +64,12 @@
       "saving": {
         "name": "Erwartete Ersparnis"
       },
+      "expected_load": {
+        "name": "Erwarteter Verbrauch"
+      },
+      "expected_pv": {
+        "name": "Erwartete Solarleistung"
+      },
       "charge_power": {
         "name": "Geplante Ladeleistung"
       },

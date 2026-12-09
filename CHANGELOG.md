@@ -2,6 +2,10 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.3.0 – 2026-12-09
+- Neue Sensoren „Erwarteter Verbrauch“ und „Erwartete Solarleistung“ (W), um die Prognose später mit der Realität zu vergleichen.
+- Planner-Code in kleinere, lesbare Dateien aufgeteilt (Verhalten unverändert).
+
 ## 0.2.0 – 2026-12-09
 - Neuer Sensor „Geplante Ladeleistung“ (W): wie schnell in der laufenden Stunde aus dem Netz geladen werden soll, sonst 0.
 
