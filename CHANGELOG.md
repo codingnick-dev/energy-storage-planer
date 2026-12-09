@@ -2,6 +2,9 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.2.0 – 2026-12-09
+- Neuer Sensor „Geplante Ladeleistung“ (W): wie schnell in der laufenden Stunde aus dem Netz geladen werden soll, sonst 0.
+
 ## 0.1.1 – 2026-12-09
 - Neuberechnung zu Beginn jeder Stunde, damit „Current mode“ nicht hinterherhinkt.
 - Stundenwerte im Plan enthalten zusätzlich `soc_end_pct`.

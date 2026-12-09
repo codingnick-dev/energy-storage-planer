@@ -64,6 +64,9 @@
       "saving": {
         "name": "Erwartete Ersparnis"
       },
+      "charge_power": {
+        "name": "Geplante Ladeleistung"
+      },
       "grid_charge": {
         "name": "Geplantes Netzladen"
       },

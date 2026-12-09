@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
 )
-from homeassistant.const import UnitOfEnergy
+from homeassistant.const import UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -28,6 +28,21 @@ def _current_mode(plan: Plan) -> str:
     return _MODE_STATE[plan.mode_at(dt_util.now())]
 
 
+def _charge_power_w(plan: Plan) -> int:
+    """Power needed to get this hour's planned grid energy in, 0 if not grid charging."""
+    now = dt_util.now()
+    cur = next((x for x in plan.slots if x.start <= now < x.start + timedelta(hours=1)), None)
+    if cur is None or cur.mode != CHARGE:
+        return 0
+    hours = 1.0
+    if cur is plan.slots[0]:
+        # The plan was calculated in the middle of this hour, so less time is left.
+        minute = datetime.fromisoformat(plan.extra["computed"]).minute
+        hours = 1 - minute / 60
+    kw = min(cur.grid_charge_kwh / hours, plan.extra["max_charge_kw"])
+    return round(kw * 1000)
+
+
 def _day(plan: Plan, offset: int) -> str:
     tz = dt_util.get_default_time_zone()
     return plan.day_string((dt_util.now() + timedelta(days=offset)).date(), tz)
@@ -43,6 +58,11 @@ SENSORS: tuple[PlanSensorDescription, ...] = (
         key="mode", translation_key="mode",
         device_class=SensorDeviceClass.ENUM, options=["normal", "hold", "grid_charge"],
         value_fn=_current_mode,
+    ),
+    PlanSensorDescription(
+        key="charge_power", translation_key="charge_power",
+        native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT, value_fn=_charge_power_w,
     ),
     PlanSensorDescription(
         key="plan_today", translation_key="plan_today", value_fn=lambda p: _day(p, 0)

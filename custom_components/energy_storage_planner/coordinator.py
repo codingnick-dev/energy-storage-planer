@@ -119,7 +119,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         )
         plan.extra.update(
             soc_kwh=soc_kwh, soc_pct=soc_pct, computed=now.isoformat(),
-            profile=self.profile_info,
+            profile=self.profile_info, max_charge_kw=p.max_charge_kw,
         )
         return plan
 

@@ -74,7 +74,7 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
         assert mode.attributes["next_mode"] == "grid_charge"
         assert len(state_of("plan_tomorrow").state) == 24
         assert state_of("explanation").state.startswith("Grid charge")
-        for key in ("plan_today", "grid_charge"):
+        for key in ("plan_today", "grid_charge", "charge_power"):
             assert state_of(key).state not in ("unknown", "unavailable")
 
 

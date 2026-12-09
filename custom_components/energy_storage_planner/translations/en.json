@@ -64,6 +64,9 @@
       "saving": {
         "name": "Expected saving"
       },
+      "charge_power": {
+        "name": "Planned charging power"
+      },
       "grid_charge": {
         "name": "Planned grid charging"
       },
