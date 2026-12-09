@@ -1,0 +1,72 @@
+# Speicher-Planer für Home Assistant
+
+Berechnet für die nächsten Stunden (bis ca. 36 h) einen **Lade- und Halteplan** für deinen Heimspeicher, passend zu dynamischen Tibber-Preisen, PV-Prognose und deinem typischen Verbrauch.
+
+**Nur Showcase:** Die Erweiterung liest Daten und zeigt den Plan als Sensoren an. Sie steuert **nichts** – weder den E3DC noch sonst ein Gerät.
+
+## Installation (Home Assistant Container)
+
+1. Den Ordner `custom_components/speicher_planer` in dein HA-Konfigurationsverzeichnis kopieren, sodass dort liegt:
+   `<config>/custom_components/speicher_planer/manifest.json`
+   (`<config>` ist der Ordner, den du in den Docker-Container als `/config` eingebunden hast.)
+2. Home Assistant neu starten.
+3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → „Speicher-Planer“.*
+4. Auswahl im Dialog:
+   - **Ladestand-Sensor (%)**: z. B. `sensor.lager_s10x_state_of_charge`
+   - **Hausverbrauch**: ein Sensor mit Leistung (W/kW) **oder** Energiezähler (kWh), der den Gesamtverbrauch des Hauses abbildet. Er braucht eine `state_class` (sonst gibt es keine Langzeitstatistik). Leistungssensoren funktionieren ohne weitere Hilfssensoren, weil HA stündliche Mittelwerte speichert.
+   - **PV-Prognose heute / morgen** (kWh): die Open-Meteo-Prognosesensoren. Liefert der Sensor das Attribut `wh_period`, werden echte Stundenwerte benutzt, sonst wird die Tagessumme als Sonnenglocke verteilt.
+   - Speicherdaten (Standard: 11,2 kWh, 6 kW, 90 % Wirkungsgrad, 10 % Reserve), Verschleiß 2 ct/kWh, Einspeisevergütung 8 ct/kWh (**bitte auf deinen Tarif ändern**), Mindestersparnis 0,05 EUR.
+
+Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Aktion `tibber.get_prices`, auch bei 15-Minuten-Preisen).
+
+## Was du bekommst
+
+| Sensor | Inhalt |
+|---|---|
+| Aktueller Modus | `normal` / `halten` / `laden`; Das ist der Sensor für eine spätere Steuerlogik. Attribute: `modus_code` (N/I/B), `netzladen_kwh_diese_stunde`, `ziel_soc_ende_stunde_prozent`, `naechster_modus`, `naechster_wechsel`, `plan_aktiv` und `stunden` mit dem ganzen Plan (Preis, PV, Verbrauch, Ladestand je Stunde) |
+| Plan heute / Plan morgen | 24 Zeichen, eines je Stunde: `N` Normal, `I` Halten, `B` Netzladen, `-` nicht im Plan |
+| Erwartete Ersparnis | EUR gegenüber „immer Normalbetrieb“ |
+| Geplantes Netzladen | kWh, die im Plan aus dem Netz geladen werden |
+| Erklärung | Klartext, z. B. „Netzladen morgen 03:00-05:00: 11,8 kWh zu Ø 18,0 ct/kWh …“ oder warum *nicht* geladen wird |
+
+Aktion `speicher_planer.neu_berechnen` rechnet sofort neu und liefert Modus, Ersparnis und Erklärung zurück (Entwicklerwerkzeuge → Aktionen, nur Berechnung, es wird nichts gesteuert).
+
+## Wie der Planer entscheidet
+
+Für jede Stunde wählt er zwischen **Normal** (Speicher deckt Hausverbrauch, nimmt PV-Überschuss auf), **Halten** (Speicher wird nicht entladen, das Haus nimmt Netzstrom, sinnvoll wenn der Strom jetzt billig und später teuer ist) und **Netzladen**. Per dynamischer Programmierung wird die Kombination mit den **geringsten Gesamtkosten** gesucht (Netzbezug − Einspeiseerlös + Verschleiß, mit Wirkungsgrad, Reserve und Leistungsgrenze). Das ist das globale Optimum, keine Kette von Wenn-Dann-Regeln. Ein Plan wird nur aktiv, wenn er mindestens die **Mindestersparnis** bringt, sonst steht dort „Normalbetrieb“ samt Begründung.
+
+**Verbrauchsprofil:** Median je *Wochentag und Stunde* aus der HA-Statistik (Standard 56 Tage), also ohne Hilfssensoren. Bei zu wenig Daten wird schrittweise gröber gerechnet (Werktag/Wochenende → Stunde → Gesamtmedian). Der Median ist robust gegen Ausreißer. Das Profil wird alle 6 h neu berechnet.
+
+**Wie oft neu rechnen?** Standard stündlich (Rechenzeit < 1 s). Wichtig ist das vor allem, weil die Preise für morgen erst am frühen Nachmittag erscheinen und sich der Ladestand ändert; alle 6 h würde den Plan oft zu spät aktualisieren. Einstellbar unter *Konfigurieren*.
+
+**Ladezyklen vs. Ersparnis:** Mit „Verschleiß je geladener kWh“ und „Mindestersparnis“ bestimmst du, wie großzügig geladen wird. Höhere Werte = weniger Zyklen, nur bei großem Preisabstand.
+
+## Entwickeln und testen
+
+Einmalig installieren: [`uv`](https://docs.astral.sh/uv/) (Windows: `winget install astral-sh.uv`) und Node. Ein eigenes Python ist nicht nötig, `uv` lädt sich Python 3.13 selbst in einen eigenen Cache. Pakete landen nur in temporären, isolierten Umgebungen, nichts wird global installiert.
+
+```bat
+npm run test        :: alle Tests inkl. Integrationstest in echtem Home Assistant (erster Lauf lädt viel)
+npm run test:core   :: nur die schnellen Planer-Tests
+npm run simulate -- --soc 20 --verschleiss 5   :: Planer mit Beispieldaten ansehen
+npm run package     :: baut dist/speicher_planer.zip
+```
+
+Der Planer (`custom_components/speicher_planer/core/`) enthält keinen Home-Assistant-Code. Die Tests prüfen Verhalten (z. B. „Preistief bei leerem Speicher → Laden“), nicht Zahlen auf die Nachkommastelle. Damit bleiben sie stabil, wenn der Planer verbessert wird.
+
+## Aktualisieren auf dem Home-Assistant-Server
+
+- Per Git: Repo auf dem Server klonen, `custom_components/speicher_planer` in das HA-Config-Verzeichnis verlinken, später `git pull` und HA neu starten.
+- Per HACS: Repo als „Benutzerdefiniertes Repository“ eintragen (öffentliches GitHub-Repo nötig).
+- Per ZIP: `npm run package`, Ordner in `custom_components` überschreiben, HA neu starten.
+
+## Erweitern
+
+Neue Eingangsgrößen kommen in `coordinator.py` hinzu (dort werden die `Slot`-Werte je Stunde gebaut); die Kostenphysik steht in `core/planner.py` (`step_hour`). Typische Ausbaustufen: Wärmepumpe/Wallbox als steuerbare Last, Netzentgelt-Zeitfenster, Preis-Unsicherheit.
+
+## Grenzen / ehrlicher Stand
+
+- Getestet mit Home Assistant **2026.2.3** (neuere Version hier nicht installierbar). Bei deinem 2026.12 bitte nach dem Neustart in *Einstellungen → System → Protokolle* nach „speicher_planer“ schauen.
+- PV-Prognose gibt es nur für heute und morgen; spätere Stunden im Horizont zählen mit 0 PV (vorsichtig).
+- Der Planer kennt nur Hausverbrauch als Ganzes. Große Einzelverbraucher (Wallbox, Wärmepumpe) im Verbrauchssensor verzerren das Profil.
+- Die Einspeisevergütung bewertet nur Überschuss; Rückspeisung aus dem Akku ist nicht vorgesehen.

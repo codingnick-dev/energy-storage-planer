@@ -1,0 +1,13 @@
+{
+  "domain": "speicher_planer",
+  "name": "Speicher-Planer",
+  "version": "0.1.0",
+  "documentation": "https://github.com/codingnick-dev/energy-planer",
+  "issue_tracker": "https://github.com/codingnick-dev/energy-planer/issues",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "after_dependencies": ["tibber"],
+  "iot_class": "calculated",
+  "requirements": []
+}

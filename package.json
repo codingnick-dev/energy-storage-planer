@@ -1,0 +1,11 @@
+{
+  "name": "speicher-planer",
+  "private": true,
+  "description": "Speicher-Planer fuer Home Assistant. Node dient nur als Starter, Python laeuft ueber uv.",
+  "scripts": {
+    "test": "uv run --python 3.13 --with-requirements requirements-ha.txt pytest -q",
+    "test:core": "uv run --python 3.13 --with-requirements requirements-dev.txt pytest -q",
+    "simulate": "uv run --python 3.13 python tools/simulate.py",
+    "package": "uv run --python 3.13 python tools/package.py"
+  }
+}

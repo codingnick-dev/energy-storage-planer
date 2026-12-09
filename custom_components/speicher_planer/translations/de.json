@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Speicher-Planer einrichten",
+        "description": "Der Planer liest nur Daten und steuert nichts. Preise kommen aus dem Tibber-Dienst `tibber.get_prices`.",
+        "data": {
+          "soc_entity": "Ladestand des Speichers (%)",
+          "load_entity": "Hausverbrauch (Leistung W/kW oder Energiezaehler kWh)",
+          "pv_today_entity": "PV-Prognose heute (kWh)",
+          "pv_tomorrow_entity": "PV-Prognose morgen (kWh)",
+          "capacity_kwh": "Nutzbare Speicherkapazitaet (kWh)",
+          "max_power_kw": "Max. Lade-/Entladeleistung (kW)",
+          "round_trip_efficiency_pct": "Wirkungsgrad Laden+Entladen (%)",
+          "reserve_pct": "Reserve, nicht entladen (%)",
+          "wear_cost_ct": "Verschleiss je geladener kWh (ct)",
+          "feed_in_ct": "Einspeiseverguetung (ct/kWh)",
+          "min_saving_eur": "Mindestersparnis fuer einen Plan (EUR)",
+          "horizon_hours": "Planungshorizont (Stunden)",
+          "update_minutes": "Neu berechnen alle (Minuten)",
+          "history_days": "Historie fuer Verbrauchsprofil (Tage)"
+        }
+      }
+    },
+    "abort": { "already_configured": "Der Speicher-Planer ist schon eingerichtet." }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Parameter anpassen",
+        "data": {
+          "capacity_kwh": "Nutzbare Speicherkapazitaet (kWh)",
+          "max_power_kw": "Max. Lade-/Entladeleistung (kW)",
+          "round_trip_efficiency_pct": "Wirkungsgrad Laden+Entladen (%)",
+          "reserve_pct": "Reserve, nicht entladen (%)",
+          "wear_cost_ct": "Verschleiss je geladener kWh (ct)",
+          "feed_in_ct": "Einspeiseverguetung (ct/kWh)",
+          "min_saving_eur": "Mindestersparnis fuer einen Plan (EUR)",
+          "horizon_hours": "Planungshorizont (Stunden)",
+          "update_minutes": "Neu berechnen alle (Minuten)",
+          "history_days": "Historie fuer Verbrauchsprofil (Tage)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "modus": { "name": "Aktueller Modus", "state": { "normal": "Normalbetrieb", "halten": "Halten", "laden": "Netzladen" } },
+      "plan_heute": { "name": "Plan heute" },
+      "plan_morgen": { "name": "Plan morgen" },
+      "ersparnis": { "name": "Erwartete Ersparnis" },
+      "ladebedarf": { "name": "Geplantes Netzladen" },
+      "erklaerung": { "name": "Erklaerung" }
+    }
+  },
+  "services": {
+    "neu_berechnen": {
+      "name": "Plan neu berechnen",
+      "description": "Berechnet den Speicherplan sofort neu."
+    }
+  }
+}

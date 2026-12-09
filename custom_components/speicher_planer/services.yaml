@@ -1,0 +1,3 @@
+neu_berechnen:
+  name: Plan neu berechnen
+  description: Berechnet den Speicherplan sofort neu (liest Preise, Prognose und Ladestand frisch ein).
