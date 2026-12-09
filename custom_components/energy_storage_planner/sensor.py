@@ -18,7 +18,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import StoragePlannerConfigEntry, StoragePlannerCoordinator
+from .coordinator import EnergyStoragePlannerConfigEntry, EnergyStoragePlannerCoordinator
 from .core.planner import CHARGE, HOLD, MODE_NAMES, NORMAL, Plan
 
 _MODE_STATE = {NORMAL: "normal", HOLD: "hold", CHARGE: "grid_charge"}
@@ -69,14 +69,14 @@ SENSORS: tuple[PlanSensorDescription, ...] = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: StoragePlannerConfigEntry,
+    hass: HomeAssistant, entry: EnergyStoragePlannerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coord = entry.runtime_data
     async_add_entities(PlanSensor(coord, d, entry.entry_id) for d in SENSORS)
 
 
-class PlanSensor(CoordinatorEntity[StoragePlannerCoordinator], SensorEntity):
+class PlanSensor(CoordinatorEntity[EnergyStoragePlannerCoordinator], SensorEntity):
     _attr_has_entity_name = True
     entity_description: PlanSensorDescription
     # Do not write large attributes to the database.
@@ -87,7 +87,7 @@ class PlanSensor(CoordinatorEntity[StoragePlannerCoordinator], SensorEntity):
         self.entity_description = description
         self._attr_unique_id = f"{entry_id}_{description.key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name="Storage Planner",
+            identifiers={(DOMAIN, entry_id)}, name="Energy Storage Planner",
             manufacturer="Custom", model="Showcase planner",
         )
 

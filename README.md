@@ -1,4 +1,4 @@
-# Speicher-Planer für Home Assistant
+# Energy Storage Planner für Home Assistant
 
 Berechnet für die nächsten Stunden (bis ca. 36 h) einen **Lade- und Halteplan** für deinen Heimspeicher, passend zu dynamischen Tibber-Preisen, PV-Prognose und deinem typischen Verbrauch.
 
@@ -6,11 +6,11 @@ Berechnet für die nächsten Stunden (bis ca. 36 h) einen **Lade- und Halteplan*
 
 ## Installation (Home Assistant Container)
 
-1. Den Ordner `custom_components/speicher_planer` in dein HA-Konfigurationsverzeichnis kopieren, sodass dort liegt:
-   `<config>/custom_components/speicher_planer/manifest.json`
+1. Den Ordner `custom_components/energy_storage_planner` in dein HA-Konfigurationsverzeichnis kopieren, sodass dort liegt:
+   `<config>/custom_components/energy_storage_planner/manifest.json`
    (`<config>` ist der Ordner, den du in den Docker-Container als `/config` eingebunden hast.)
 2. Home Assistant neu starten.
-3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → „Speicher-Planer“.*
+3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → „Energy Storage Planner“.*
 4. Auswahl im Dialog:
    - **Ladestand-Sensor (%)**: z. B. `sensor.lager_s10x_state_of_charge`
    - **Hausverbrauch**: ein Sensor mit Leistung (W/kW) **oder** Energiezähler (kWh), der den Gesamtverbrauch des Hauses abbildet. Er braucht eine `state_class` (sonst gibt es keine Langzeitstatistik). Leistungssensoren funktionieren ohne weitere Hilfssensoren, weil HA stündliche Mittelwerte speichert.
@@ -29,7 +29,7 @@ Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Akt
 | Geplantes Netzladen | kWh, die im Plan aus dem Netz geladen werden |
 | Erklärung | Klartext, z. B. „Grid charge tomorrow 03:00-05:00: 11.8 kWh at avg 18.0 ct/kWh …“ (der Text ist englisch) oder warum *nicht* geladen wird |
 
-Aktion `speicher_planer.recalculate` rechnet sofort neu und liefert Modus, Ersparnis und Erklärung zurück (Entwicklerwerkzeuge → Aktionen, nur Berechnung, es wird nichts gesteuert).
+Aktion `energy_storage_planner.recalculate` rechnet sofort neu und liefert Modus, Ersparnis und Erklärung zurück (Entwicklerwerkzeuge → Aktionen, nur Berechnung, es wird nichts gesteuert).
 
 ## Wie der Planer entscheidet
 
@@ -49,14 +49,14 @@ Einmalig installieren: [`uv`](https://docs.astral.sh/uv/) (Windows: `winget inst
 npm run test        :: alle Tests inkl. Integrationstest in echtem Home Assistant (erster Lauf lädt viel)
 npm run test:core   :: nur die schnellen Planer-Tests
 npm run simulate -- --soc 20 --wear 5   :: Planer mit Beispieldaten ansehen
-npm run package     :: baut dist/speicher_planer.zip
+npm run package     :: baut dist/energy_storage_planner.zip
 ```
 
-Der Planer (`custom_components/speicher_planer/core/`) enthält keinen Home-Assistant-Code. Die Tests prüfen Verhalten (z. B. „Preistief bei leerem Speicher → Laden“), nicht Zahlen auf die Nachkommastelle. Damit bleiben sie stabil, wenn der Planer verbessert wird.
+Der Planer (`custom_components/energy_storage_planner/core/`) enthält keinen Home-Assistant-Code. Die Tests prüfen Verhalten (z. B. „Preistief bei leerem Speicher → Laden“), nicht Zahlen auf die Nachkommastelle. Damit bleiben sie stabil, wenn der Planer verbessert wird.
 
 ## Aktualisieren auf dem Home-Assistant-Server
 
-- Per Git: Repo auf dem Server klonen, `custom_components/speicher_planer` in das HA-Config-Verzeichnis verlinken, später `git pull` und HA neu starten.
+- Per Git: Repo auf dem Server klonen, `custom_components/energy_storage_planner` in das HA-Config-Verzeichnis verlinken, später `git pull` und HA neu starten.
 - Per HACS: Repo als „Benutzerdefiniertes Repository“ eintragen (öffentliches GitHub-Repo nötig).
 - Per ZIP: `npm run package`, Ordner in `custom_components` überschreiben, HA neu starten.
 
@@ -66,7 +66,7 @@ Neue Eingangsgrößen kommen in `coordinator.py` hinzu (dort werden die `Slot`-W
 
 ## Grenzen / ehrlicher Stand
 
-- Getestet mit Home Assistant **2026.2.3** (neuere Version hier nicht installierbar). Bei deinem 2026.12 bitte nach dem Neustart in *Einstellungen → System → Protokolle* nach „speicher_planer“ schauen.
+- Getestet mit Home Assistant **2026.2.3** (neuere Version hier nicht installierbar). Bei deinem 2026.12 bitte nach dem Neustart in *Einstellungen → System → Protokolle* nach „energy_storage_planner“ schauen.
 - PV-Prognose gibt es nur für heute und morgen; spätere Stunden im Horizont zählen mit 0 PV (vorsichtig).
 - Der Planer kennt nur Hausverbrauch als Ganzes. Große Einzelverbraucher (Wallbox, Wärmepumpe) im Verbrauchssensor verzerren das Profil.
 - Die Einspeisevergütung bewertet nur Überschuss; Rückspeisung aus dem Akku ist nicht vorgesehen.

@@ -1,6 +1,6 @@
 """Constants of the storage planner."""
 
-DOMAIN = "speicher_planer"
+DOMAIN = "energy_storage_planner"
 
 CONF_SOC_ENTITY = "soc_entity"
 CONF_LOAD_ENTITY = "load_entity"

@@ -36,7 +36,7 @@ from .core.profile import LoadProfile, build_load_profile
 _LOGGER = logging.getLogger(__name__)
 _HOUR = timedelta(hours=1)
 
-type StoragePlannerConfigEntry = ConfigEntry["StoragePlannerCoordinator"]
+type EnergyStoragePlannerConfigEntry = ConfigEntry["EnergyStoragePlannerCoordinator"]
 
 
 def _num(state_obj, name: str) -> float:
@@ -49,10 +49,10 @@ def _num(state_obj, name: str) -> float:
         raise UpdateFailed(f"{name} has no numeric value: {state_obj.state}") from err
 
 
-class StoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
-    config_entry: StoragePlannerConfigEntry
+class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
+    config_entry: EnergyStoragePlannerConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: StoragePlannerConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: EnergyStoragePlannerConfigEntry) -> None:
         self._cfg = {**DEFAULTS, **entry.data, **entry.options}
         super().__init__(
             hass,

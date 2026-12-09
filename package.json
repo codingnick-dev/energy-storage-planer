@@ -1,5 +1,5 @@
 {
-  "name": "speicher-planer",
+  "name": "energy-storage-planner",
   "private": true,
   "description": "Storage planner for Home Assistant. Node is only a launcher, Python runs via uv.",
   "scripts": {

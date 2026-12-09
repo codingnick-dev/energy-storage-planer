@@ -9,13 +9,13 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 
 from .const import DOMAIN, SERVICE_RECALCULATE
-from .coordinator import StoragePlannerConfigEntry, StoragePlannerCoordinator
+from .coordinator import EnergyStoragePlannerConfigEntry, EnergyStoragePlannerCoordinator
 
 PLATFORMS = ["sensor"]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: StoragePlannerConfigEntry) -> bool:
-    coordinator = StoragePlannerCoordinator(hass, entry)
+async def async_setup_entry(hass: HomeAssistant, entry: EnergyStoragePlannerConfigEntry) -> bool:
+    coordinator = EnergyStoragePlannerCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
@@ -45,11 +45,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoragePlannerConfigEntr
     return True
 
 
-async def _reload_on_options(hass: HomeAssistant, entry: StoragePlannerConfigEntry) -> None:
+async def _reload_on_options(hass: HomeAssistant, entry: EnergyStoragePlannerConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: StoragePlannerConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: EnergyStoragePlannerConfigEntry) -> bool:
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok and not hass.config_entries.async_loaded_entries(DOMAIN):
         hass.services.async_remove(DOMAIN, SERVICE_RECALCULATE)

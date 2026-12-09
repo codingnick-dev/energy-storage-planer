@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Speicher-Planer einrichten",
+        "title": "Energy Storage Planner einrichten",
         "description": "Der Planer liest nur Daten und steuert nichts. Preise kommen aus der Tibber-Aktion `tibber.get_prices`.",
         "data": {
           "soc_entity": "Ladestand des Speichers (%)",
@@ -23,7 +23,7 @@
       }
     },
     "abort": {
-      "already_configured": "Der Speicher-Planer ist schon eingerichtet."
+      "already_configured": "Der Energy Storage Planner ist schon eingerichtet."
     }
   },
   "options": {

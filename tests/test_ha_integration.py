@@ -11,8 +11,8 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
-from custom_components.speicher_planer.const import DOMAIN
-from custom_components.speicher_planer.core.profile import build_load_profile
+from custom_components.energy_storage_planner.const import DOMAIN
+from custom_components.energy_storage_planner.core.profile import build_load_profile
 
 
 def _prices(now):
@@ -48,7 +48,7 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
             "soc_entity": "sensor.soc", "load_entity": "sensor.load",
             "pv_today_entity": "sensor.pv_today", "pv_tomorrow_entity": "sensor.pv_tomorrow"})
         entry.add_to_hass(hass)
-        with patch("custom_components.speicher_planer.coordinator.StoragePlannerCoordinator._build_profile", fake_profile):
+        with patch("custom_components.energy_storage_planner.coordinator.EnergyStoragePlannerCoordinator._build_profile", fake_profile):
             assert await hass.config_entries.async_setup(entry.entry_id)
             await hass.async_block_till_done()
 
@@ -84,7 +84,7 @@ async def test_profile_from_real_statistics(recorder_mock, hass: HomeAssistant, 
     from homeassistant.components.recorder.statistics import async_import_statistics
     from homeassistant.components.recorder import get_instance
     from homeassistant.util import dt as dt_util
-    from custom_components.speicher_planer.coordinator import StoragePlannerCoordinator
+    from custom_components.energy_storage_planner.coordinator import EnergyStoragePlannerCoordinator
 
     now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
     meta = StatisticMetaData(mean_type=StatisticMeanType.ARITHMETIC, has_sum=False, name="Load", source="recorder",
@@ -103,7 +103,7 @@ async def test_profile_from_real_statistics(recorder_mock, hass: HomeAssistant, 
         "soc_entity": "sensor.soc", "load_entity": "sensor.load",
         "pv_today_entity": "sensor.pv_a", "pv_tomorrow_entity": "sensor.pv_b"})
     entry.add_to_hass(hass)
-    coord = StoragePlannerCoordinator(hass, entry)
+    coord = EnergyStoragePlannerCoordinator(hass, entry)
     prof = await coord._build_profile(dt_util.now())
     t18 = dt_util.now().replace(hour=18, minute=0)
     t03 = dt_util.now().replace(hour=3, minute=0)

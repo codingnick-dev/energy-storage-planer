@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Set up Storage Planner",
+        "title": "Set up Energy Storage Planner",
         "description": "The planner only reads data and controls nothing. Prices come from the Tibber action `tibber.get_prices`.",
         "data": {
           "soc_entity": "Battery state of charge (%)",
@@ -23,7 +23,7 @@
       }
     },
     "abort": {
-      "already_configured": "Storage Planner is already set up."
+      "already_configured": "Energy Storage Planner is already set up."
     }
   },
   "options": {
