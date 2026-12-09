@@ -36,6 +36,31 @@ Aktion `energy_storage_planner.recalculate` rechnet sofort neu und liefert Modus
 
 Für jede Stunde wählt er zwischen **Normal** (Speicher deckt Hausverbrauch, nimmt PV-Überschuss auf), **Halten** (Speicher wird nicht entladen, das Haus nimmt Netzstrom, sinnvoll wenn der Strom jetzt billig und später teuer ist) und **Netzladen**. Per dynamischer Programmierung wird die Kombination mit den **geringsten Gesamtkosten** gesucht (Netzbezug − Einspeiseerlös + Verschleiß, mit Wirkungsgrad, Reserve und Leistungsgrenze). Das ist das globale Optimum, keine Kette von Wenn-Dann-Regeln. Ein Plan wird nur aktiv, wenn er mindestens die **Mindestersparnis** bringt, sonst steht dort „Normalbetrieb“ samt Begründung.
 
+### Ein Beispiel
+
+Jetzt ist Strom billig (20 ct), in drei Stunden teuer (40 ct). Eine kWh jetzt zu laden kostet 20 ct, durch Verluste (÷ 0,9) rund 22 ct, plus 2 ct Verschleiß = 24 ct. Später erspart sie dir den Kauf für 40 ct. Netzladen lohnt sich also. Bei 36 ct jetzt (36 ÷ 0,9 + 2 = 42 ct) würde es sich nicht lohnen.
+
+### So rechnet er
+
+Alle Kombinationen über 48 Stunden durchzuprobieren geht nicht. Deshalb rechnet er **von hinten nach vorne**:
+
+1. Für die letzte Stunde notiert er zu jedem möglichen Ladestand, was am günstigsten ist.
+2. In der Stunde davor probiert er wieder alles aus. Was danach kommt, steht ja schon auf dem Zettel.
+3. So geht es zurück bis jetzt. Dann liest er vom echten Ladestand aus vorwärts ab, was in jeder Stunde zu tun ist.
+
+### Wo steht was im Code?
+
+Alles unter `custom_components/energy_storage_planner/core/`:
+
+| Datei | Inhalt |
+|---|---|
+| `battery.py` | Was in einer Stunde mit Haus, Solar und Speicher passiert und was das kostet |
+| `planner.py` | Die Suche nach dem günstigsten Plan |
+| `explanation.py` | Macht aus dem Plan einen lesbaren Satz |
+| `models.py` | Die Daten: Speicher-Einstellungen, Stunden, Plan |
+
+Zum Einstieg am besten `battery.py` lesen.
+
 **Verbrauchsprofil:** Median je *Wochentag und Stunde* aus der HA-Statistik (Standard 56 Tage), also ohne Hilfssensoren. Bei zu wenig Daten wird schrittweise gröber gerechnet (Werktag/Wochenende → Stunde → Gesamtmedian). Der Median ist robust gegen Ausreißer. Das Profil wird alle 6 h neu berechnet.
 
 **Wie oft neu rechnen?** Standard stündlich (Rechenzeit < 1 s). Wichtig ist das vor allem, weil die Preise für morgen erst am frühen Nachmittag erscheinen und sich der Ladestand ändert; alle 6 h würde den Plan oft zu spät aktualisieren. Einstellbar unter *Konfigurieren*.
