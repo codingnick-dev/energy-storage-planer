@@ -128,6 +128,7 @@ class PlanSensor(CoordinatorEntity[EnergyStoragePlannerCoordinator], SensorEntit
                         "mode": s.mode,
                         "grid_charge_kwh": round(s.grid_charge_kwh, 2),
                         "soc_end_kwh": round(s.soc_end_kwh, 2),
+                        "soc_end_pct": round(s.soc_end_kwh / cap * 100, 1),
                         "price_ct": round(s.price * 100, 2),
                         "pv_kwh": round(s.pv_kwh, 2),
                         "load_kwh": round(s.load_kwh, 2),
