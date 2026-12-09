@@ -19,9 +19,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import EnergyStoragePlannerConfigEntry, EnergyStoragePlannerCoordinator
-from .core.planner import CHARGE, HOLD, MODE_NAMES, NORMAL, Plan, PlanSlot
+from .core.planner import CHARGE, MODE_NAMES, NORMAL, SOLAR_ONLY, Plan, PlanSlot
 
-_MODE_STATE = {NORMAL: "normal", HOLD: "hold", CHARGE: "grid_charge"}
+_MODE_STATE = {NORMAL: "normal", SOLAR_ONLY: "solar_only", CHARGE: "grid_charge"}
 
 
 def _current_mode(plan: Plan) -> str:
@@ -72,7 +72,7 @@ class PlanSensorDescription(SensorEntityDescription):
 SENSORS: tuple[PlanSensorDescription, ...] = (
     PlanSensorDescription(
         key="mode", translation_key="mode",
-        device_class=SensorDeviceClass.ENUM, options=["normal", "hold", "grid_charge"],
+        device_class=SensorDeviceClass.ENUM, options=["normal", "solar_only", "grid_charge"],
         value_fn=_current_mode,
     ),
     PlanSensorDescription(

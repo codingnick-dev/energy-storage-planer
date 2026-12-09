@@ -51,7 +51,7 @@
         "name": "Current mode",
         "state": {
           "normal": "Normal",
-          "hold": "Hold",
+          "solar_only": "Solar only",
           "grid_charge": "Grid charge"
         }
       },

@@ -51,7 +51,7 @@
         "name": "Aktueller Modus",
         "state": {
           "normal": "Normalbetrieb",
-          "hold": "Halten",
+          "solar_only": "Nur Solarladen",
           "grid_charge": "Netzladen"
         }
       },

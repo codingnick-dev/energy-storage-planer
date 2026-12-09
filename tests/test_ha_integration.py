@@ -65,7 +65,7 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
 
         assert float(state_of("saving").state) > 0
         mode = state_of("mode")
-        assert mode.state in ("normal", "hold", "grid_charge")
+        assert mode.state in ("normal", "solar_only", "grid_charge")
         assert len(mode.attributes["hours"]) >= 12
         for k in ("mode_code", "grid_charge_kwh_this_hour", "target_soc_end_of_hour_pct",
                   "next_mode", "next_change", "plan_active"):

@@ -2,7 +2,7 @@
 
 The question
 ------------
-For each hour there are three options: NORMAL, HOLD or CHARGE (and when
+For each hour there are three options: NORMAL, SOLAR_ONLY or CHARGE (and when
 charging: how much). Which combination gives the smallest electricity bill?
 
 The trick
@@ -37,11 +37,11 @@ from typing import Callable, Iterator, Sequence
 from .battery import TINY, step_hour
 from .explanation import explain
 from .models import (
-    CHARGE, HOLD, MODE_NAMES, NORMAL, BatteryParams, Plan, PlanSlot, Slot, build_slots,
+    CHARGE, MODE_NAMES, NORMAL, SOLAR_ONLY, BatteryParams, Plan, PlanSlot, Slot, build_slots,
 )
 
 __all__ = [
-    "CHARGE", "HOLD", "MODE_NAMES", "NORMAL", "BatteryParams", "Plan", "PlanSlot",
+    "CHARGE", "MODE_NAMES", "NORMAL", "SOLAR_ONLY", "BatteryParams", "Plan", "PlanSlot",
     "Slot", "build_slots", "explain", "plan_battery", "step_hour",
 ]
 
@@ -138,9 +138,9 @@ def _possible_choices(
     """Everything that would make sense in this hour."""
     yield NORMAL, 0.0
 
-    # Holding only matters if the house needs power the battery could deliver.
+    # Blocking discharge only matters if the house needs power the battery could deliver.
     if hour.load_kwh - hour.pv_kwh > TINY:
-        yield HOLD, 0.0
+        yield SOLAR_ONLY, 0.0
 
     # Grid charging: solar surplus goes in first, the grid may fill the rest.
     solar = min(max(hour.pv_kwh - hour.load_kwh, 0.0), battery.max_charge_kw)

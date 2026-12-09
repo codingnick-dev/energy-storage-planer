@@ -49,7 +49,7 @@ def _describe_block(block: list[PlanSlot], first_day: date, tz: tzinfo | None) -
     span = f"{_day_prefix(start, first_day)}{start:%H:%M}-{end:%H:%M}"
 
     if block[0].mode != CHARGE:
-        return f"Hold {span} (battery not discharged)"
+        return f"Solar only {span} (battery not discharged)"
 
     kwh = sum(s.grid_charge_kwh for s in block)
     average_price = sum(s.price * s.grid_charge_kwh for s in block) / kwh

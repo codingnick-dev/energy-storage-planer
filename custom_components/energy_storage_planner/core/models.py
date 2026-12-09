@@ -9,10 +9,10 @@ from typing import Sequence
 
 # The three things the battery can do in an hour.
 NORMAL = "N"  # powers the house and stores solar surplus
-HOLD = "H"  # stores solar surplus, but is not discharged
+SOLAR_ONLY = "S"  # only solar surplus charges it, it is not discharged
 CHARGE = "C"  # additionally charges from the grid
 
-MODE_NAMES = {NORMAL: "Normal", HOLD: "Hold", CHARGE: "Grid charge"}
+MODE_NAMES = {NORMAL: "Normal", SOLAR_ONLY: "Solar only", CHARGE: "Grid charge"}
 
 ONE_HOUR = timedelta(hours=1)
 
@@ -56,7 +56,7 @@ class PlanSlot:
     """What the plan says for one hour."""
 
     start: datetime
-    mode: str  # NORMAL, HOLD or CHARGE
+    mode: str  # NORMAL, SOLAR_ONLY or CHARGE
     grid_charge_kwh: float  # bought from the grid to charge the battery
     soc_start_kwh: float  # battery content at the start of the hour
     soc_end_kwh: float  # battery content at the end of the hour

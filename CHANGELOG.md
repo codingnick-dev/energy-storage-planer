@@ -2,6 +2,9 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.4.0 – 2026-12-09
+- „Halten“ heißt jetzt „Nur Solarladen“: Zustand `solar_only` statt `hold`, Kürzel `S` statt `H`.
+
 ## 0.3.0 – 2026-12-09
 - Neue Sensoren „Erwarteter Verbrauch“ und „Erwartete Solarleistung“ (W), um die Prognose später mit der Realität zu vergleichen.
 - Planner-Code in kleinere, lesbare Dateien aufgeteilt (Verhalten unverändert).

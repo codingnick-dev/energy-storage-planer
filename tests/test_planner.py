@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone, date
 import pytest
 
 from core.planner import (
-    BatteryParams, Slot, plan_battery, step_hour, NORMAL, HOLD, CHARGE,
+    BatteryParams, Slot, plan_battery, step_hour, NORMAL, SOLAR_ONLY, CHARGE,
 )
 
 T0 = datetime(2026, 12, 9, 20, 0, tzinfo=timezone.utc)
@@ -59,11 +59,11 @@ def test_battery_drained_overnight_recharges_in_dip():
     assert CHARGE in plan.mode_string
 
 
-def test_hold_when_now_cheap_and_later_expensive():
+def test_solar_only_when_now_cheap_and_later_expensive():
     prices = [0.05, 0.05, 0.60, 0.60, 0.60, 0.60]
     plan = plan_battery(make(prices, load=1.0), soc_kwh=4.0)
-    assert plan.slots[0].mode in (HOLD, CHARGE)
-    assert plan.slots[1].mode in (HOLD, CHARGE)
+    assert plan.slots[0].mode in (SOLAR_ONLY, CHARGE)
+    assert plan.slots[1].mode in (SOLAR_ONLY, CHARGE)
     assert plan.slots[2].mode == NORMAL
     assert plan.saving_eur > 0.5
 
@@ -122,7 +122,7 @@ def test_step_hour_energy_balance_basic():
     slot = Slot(T0, 0.3, pv_kwh=0.0, load_kwh=1.0)
     soc, cost, _ = step_hour(p, slot, 5.0, NORMAL)
     assert soc == pytest.approx(4.0) and cost == pytest.approx(0.0)
-    soc, cost, _ = step_hour(p, slot, 5.0, HOLD)
+    soc, cost, _ = step_hour(p, slot, 5.0, SOLAR_ONLY)
     assert soc == pytest.approx(5.0) and cost == pytest.approx(0.3)
 
 

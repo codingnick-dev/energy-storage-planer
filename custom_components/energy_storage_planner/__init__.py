@@ -1,4 +1,4 @@
-"""Storage planner: computes a charge/hold plan for the home battery.
+"""Storage planner: computes a charging plan for the home battery.
 
 Showcase only: the integration reads data and provides sensors. It does not
 control any device (including the E3DC).
