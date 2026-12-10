@@ -8,9 +8,14 @@ the consumption. Daily totals are much steadier. So:
 1. Estimate how many kWh the whole day will need.
 2. Stretch (or shrink) the hourly values so that they add up to that amount.
 
-If the outdoor temperature is known, the estimate follows it: from past days we
-learn "each degree colder costs about X kWh more". Until there is enough data
-for that, the typical (median) day is used.
+If the outdoor temperature is known, the estimate follows it. We look at the
+past days whose temperature was closest to tomorrow's (a few colder, a few
+warmer) and draw a straight line through just those. Consumption over
+temperature is not one straight line (steep while heating, flat in summer),
+but any small piece of it nearly is. Until there is enough data, the typical
+(median) day is used.
+
+The weekday plays no role here. It only shapes the hours (``profile.py``).
 """
 
 from __future__ import annotations
@@ -29,6 +34,8 @@ MIN_DAYS = 3
 # Days, and temperature difference between them, needed to learn from temperature.
 MIN_DAYS_FOR_TEMPERATURE = 5
 MIN_TEMPERATURE_SPREAD = 3.0
+# How many colder and how many warmer days to look at.
+NEIGHBOURS = 3
 # Never stretch or shrink the hourly values by more than this.
 MIN_FACTOR, MAX_FACTOR = 0.5, 2.0
 
@@ -37,22 +44,59 @@ MIN_FACTOR, MAX_FACTOR = 0.5, 2.0
 class DailyModel:
     typical_kwh: float | None = None  # median day; None = not enough days yet
     days: int = 0
-    # Set only if consumption clearly depends on temperature:
-    kwh_per_degree: float | None = None  # negative: warmer day, less consumption
-    kwh_at_zero: float = 0.0
-    coldest: float = 0.0
-    warmest: float = 0.0
-    lowest_day_kwh: float = 0.0
+    # Past days as (average temperature, kWh), coldest first.
+    points: tuple[tuple[float, float], ...] = ()
+    uses_temperature: bool = False
 
     def expected(self, temperature: float | None = None) -> float | None:
         """Expected consumption of a day with this average temperature."""
-        if self.kwh_per_degree is None or temperature is None:
+        if not self.uses_temperature or temperature is None:
             return self.typical_kwh
+        coldest, warmest = self.points[0][0], self.points[-1][0]
         # Don't guess far beyond temperatures we have actually seen.
-        temperature = min(max(temperature, self.coldest - 5), self.warmest + 5)
-        kwh = self.kwh_at_zero + self.kwh_per_degree * temperature
-        # A warm day still needs power for everything that is not heating.
-        return max(kwh, self.lowest_day_kwh * 0.7)
+        temperature = min(max(temperature, coldest - 3), warmest + 3)
+
+        near = _neighbours(self.points, temperature)
+        # Warmer never means more heating, so the line must not go up.
+        slope = min(_slope(near), 0.0)
+        kwh = statistics.median(k - slope * t for t, k in near) + slope * temperature
+        lowest = min(k for _, k in self.points)
+        return max(kwh, lowest * 0.7)
+
+    def curve(self, step: float = 0.5) -> list[tuple[float, float]]:
+        """The estimate over the whole temperature range, for drawing it."""
+        if not self.uses_temperature:
+            return []
+        t, end = self.points[0][0] - 3, self.points[-1][0] + 3
+        result = []
+        while t <= end:
+            result.append((t, self.expected(t)))
+            t += step
+        return result
+
+
+def _neighbours(points, temperature):
+    """The closest days below and above this temperature."""
+    colder = [p for p in points if p[0] <= temperature][-NEIGHBOURS:]
+    warmer = [p for p in points if p[0] > temperature][:NEIGHBOURS]
+    near = colder + warmer
+    if len(near) < NEIGHBOURS + 1:  # at the cold or warm end
+        near = sorted(points, key=lambda p: abs(p[0] - temperature))[: 2 * NEIGHBOURS]
+    return near
+
+
+def _slope(points) -> float:
+    """kWh per degree: the median of the slopes between every two days.
+
+    This way one odd day (guests, holiday) hardly matters ("Theil-Sen").
+    Days less than 1 degree apart say nothing about the slope.
+    """
+    slopes = [
+        (kwh_b - kwh_a) / (t_b - t_a)
+        for (t_a, kwh_a), (t_b, kwh_b) in combinations(points, 2)
+        if abs(t_b - t_a) >= 1
+    ]
+    return statistics.median(slopes) if slopes else 0.0
 
 
 def daily_values(
@@ -78,38 +122,21 @@ def build_daily_model(
     consumption: dict[date, float], temperature: dict[date, float] | None = None
 ) -> DailyModel:
     """Learn from past days: kWh per day, and optionally temperature per day."""
+    points = tuple(sorted(
+        (temperature[d], kwh) for d, kwh in consumption.items() if temperature and d in temperature
+    ))
     if len(consumption) < MIN_DAYS:
-        return DailyModel(days=len(consumption))
-    typical = statistics.median(consumption.values())
-    model = DailyModel(typical_kwh=typical, days=len(consumption))
-
-    pairs = [(temperature[d], kwh) for d, kwh in consumption.items() if temperature and d in temperature]
-    if len(pairs) < MIN_DAYS_FOR_TEMPERATURE:
-        return model
-    temps = [t for t, _ in pairs]
-    if max(temps) - min(temps) < MIN_TEMPERATURE_SPREAD:
-        return model
-
-    # Fit a straight line that ignores outliers: take the median of the slopes
-    # between every two days ("Theil-Sen").
-    slopes = [
-        (kwh_b - kwh_a) / (t_b - t_a)
-        for (t_a, kwh_a), (t_b, kwh_b) in combinations(pairs, 2)
-        if abs(t_b - t_a) >= 1
-    ]
-    if not slopes:
-        return model
-    slope = statistics.median(slopes)
-    if slope >= 0:  # warmer days needing more power: not a heating pattern
-        return model
+        return DailyModel(days=len(consumption), points=points)
     return DailyModel(
-        typical_kwh=typical,
+        typical_kwh=statistics.median(consumption.values()),
         days=len(consumption),
-        kwh_per_degree=slope,
-        kwh_at_zero=statistics.median(kwh - slope * t for t, kwh in pairs),
-        coldest=min(temps),
-        warmest=max(temps),
-        lowest_day_kwh=min(kwh for _, kwh in pairs),
+        points=points,
+        # Only if there is enough data, and colder days really needed more.
+        uses_temperature=(
+            len(points) >= MIN_DAYS_FOR_TEMPERATURE
+            and points[-1][0] - points[0][0] >= MIN_TEMPERATURE_SPREAD
+            and _slope(points) < 0
+        ),
     )
 
 

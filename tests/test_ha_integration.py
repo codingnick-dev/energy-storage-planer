@@ -155,6 +155,6 @@ async def test_daily_estimate_follows_temperature(recorder_mock, hass: HomeAssis
     temperatures = await coord._forecast_temperatures()
 
     assert temperatures[tomorrow.date()] == pytest.approx(0.0)
-    assert coord.profile_info["kwh_per_degree"] == pytest.approx(-2.4, abs=0.1)
+    assert coord.profile_info["uses_temperature"]
     day = coord._estimate_day(profile, tomorrow.date(), temperatures[tomorrow.date()])
     assert day["expected_kwh"] == pytest.approx(48.0, abs=0.5)

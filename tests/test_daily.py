@@ -51,12 +51,12 @@ def test_one_odd_day_does_not_bend_the_line():
 def test_falls_back_to_median_when_temperature_tells_nothing(temps):
     t = days(temps)
     model = build_daily_model(days([30, 35, 40, 45, 50][: len(temps)]), t)
-    assert model.kwh_per_degree is None
+    assert not model.uses_temperature
 
 
 def test_warmer_needs_more_is_not_trusted():
     temps = days([-4, -2, 0, 2, 5])
-    assert build_daily_model(days([30, 35, 40, 45, 50]), temps).kwh_per_degree is None
+    assert not build_daily_model(days([30, 35, 40, 45, 50]), temps).uses_temperature
 
 
 def test_no_wild_guesses_far_outside_known_temperatures():
@@ -64,6 +64,14 @@ def test_no_wild_guesses_far_outside_known_temperatures():
     model = build_daily_model({d: 40 - 2 * t for d, t in temps.items()}, temps)
     assert model.expected(30) == model.expected(10)
     assert model.expected(30) >= 0.7 * 30
+
+
+def test_follows_a_bend_steep_when_cold_flat_when_warm():
+    temps = days([-6, -3, 0, 3, 6, 9, 12, 15, 17, 19, 21, 23])
+    model = build_daily_model({d: 20 + 2 * max(15 - t, 0) for d, t in temps.items()}, temps)
+    assert model.expected(-1.5) == pytest.approx(53)  # steep part
+    assert model.expected(20) == pytest.approx(20)  # flat part
+    assert model.curve()[0][1] > model.curve()[-1][1]
 
 
 def test_hourly_values_are_stretched_to_the_day():

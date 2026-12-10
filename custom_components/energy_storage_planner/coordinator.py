@@ -142,6 +142,9 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             soc_kwh=soc_kwh, soc_pct=soc_pct, computed=now.isoformat(),
             profile=self.profile_info, max_charge_kw=p.max_charge_kw,
             reserve_pct=float(c[CONF_RESERVE]),
+            # For the dashboard diagram: past days and the estimate over temperature.
+            temperature_points=[[round(t, 1), round(k, 1)] for t, k in self._daily.points],
+            temperature_curve=[[round(t, 1), round(k, 1)] for t, k in self._daily.curve()],
             days={d.isoformat(): info for d, info in days.items()},
         )
         return plan
@@ -300,7 +303,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             "median_overall_kwh_h": round(prof.overall, 3),
             "complete_days": self._daily.days,
             "typical_day_kwh": _rounded(self._daily.typical_kwh),
-            "kwh_per_degree": _rounded(self._daily.kwh_per_degree),
+            "uses_temperature": self._daily.uses_temperature,
         }
         if prof.sample_count < 24:
             _LOGGER.warning("Only %s hours of history for the load profile", prof.sample_count)

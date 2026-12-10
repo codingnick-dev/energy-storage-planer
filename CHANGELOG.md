@@ -2,6 +2,10 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.8.0 – 2026-12-10
+- Temperaturschätzung schaut nur noch auf die Tage mit den ähnlichsten Temperaturen, statt eine Linie durch alle zu legen.
+- Die Punkte und die Kurve stehen für ein Dashboard-Diagramm in den Attributen der Erklärung.
+
 ## 0.7.0 – 2026-12-10
 - Neuer Sensor „Reserve“ (%): zeigt die eingestellte Reserve, damit Automationen denselben Wert benutzen.
 
