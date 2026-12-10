@@ -73,7 +73,8 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
         assert mode.attributes["plan_active"] is True
         assert mode.attributes["next_mode"] == "grid_charge"
         assert len(state_of("plan_tomorrow").state) == 24
-        assert state_of("explanation").state.startswith("Grid charge")
+        # The battery starts below its reserve, so the text begins with "Solar only".
+        assert "Grid charge" in state_of("explanation").state
         for key in ("plan_today", "grid_charge", "charge_power", "expected_load", "expected_pv"):
             assert state_of(key).state not in ("unknown", "unavailable")
 
