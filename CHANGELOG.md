@@ -2,6 +2,9 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.7.0 – 2026-12-10
+- Neuer Sensor „Reserve“ (%): zeigt die eingestellte Reserve, damit Automationen denselben Wert benutzen.
+
 ## 0.6.0 – 2026-12-10
 - Fehler behoben: Ist der Speicher an oder unter der Reserve, zeigt der Plan jetzt „Nur Solarladen“ statt „Normal“. Im Normalbetrieb würde der echte Speicher weiter entladen.
 

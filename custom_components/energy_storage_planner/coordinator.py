@@ -141,6 +141,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         plan.extra.update(
             soc_kwh=soc_kwh, soc_pct=soc_pct, computed=now.isoformat(),
             profile=self.profile_info, max_charge_kw=p.max_charge_kw,
+            reserve_pct=float(c[CONF_RESERVE]),
             days={d.isoformat(): info for d, info in days.items()},
         )
         return plan

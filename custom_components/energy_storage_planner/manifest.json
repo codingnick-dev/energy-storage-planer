@@ -1,7 +1,7 @@
 {
   "domain": "energy_storage_planner",
   "name": "Energy Storage Planner",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "documentation": "https://github.com/codingnick-dev/energy-storage-planer",
   "issue_tracker": "https://github.com/codingnick-dev/energy-storage-planer/issues",
   "codeowners": [],

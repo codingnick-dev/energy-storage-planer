@@ -27,6 +27,7 @@ Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Akt
 | Plan heute / Plan morgen | 24 Zeichen, eines je Stunde: `N` Normal, `S` Solar only (Nur Solarladen), `C` Grid charge (Netzladen), `-` nicht im Plan |
 | Erwartete Ersparnis | EUR gegenüber „immer Normalbetrieb“ |
 | Erwarteter Verbrauch / Erwartete Solarleistung | Watt, mit denen der Planer für die laufende Stunde rechnet (zum Vergleich mit den echten Werten) |
+| Reserve | Die eingestellte Reserve in %, z. B. als Grenze in einer Automation |
 | Geplante Ladeleistung | Watt, mit denen in der laufenden Stunde aus dem Netz geladen werden soll; 0, wenn nicht Netzladen |
 | Geplantes Netzladen | kWh, die im Plan aus dem Netz geladen werden |
 | Erklärung | Klartext, z. B. „Grid charge tomorrow 03:00-05:00: 11.8 kWh at avg 18.0 ct/kWh …“ (der Text ist englisch) oder warum *nicht* geladen wird |

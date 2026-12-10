@@ -68,6 +68,9 @@
       "saving": {
         "name": "Erwartete Ersparnis"
       },
+      "reserve": {
+        "name": "Reserve"
+      },
       "expected_load": {
         "name": "Erwarteter Verbrauch"
       },

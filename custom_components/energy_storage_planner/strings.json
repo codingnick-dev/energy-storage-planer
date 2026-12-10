@@ -68,6 +68,9 @@
       "saving": {
         "name": "Expected saving"
       },
+      "reserve": {
+        "name": "Reserve"
+      },
       "expected_load": {
         "name": "Expected house load"
       },

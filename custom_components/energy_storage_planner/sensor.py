@@ -10,7 +10,7 @@ from typing import Any
 from homeassistant.components.sensor import (
     SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
 )
-from homeassistant.const import UnitOfEnergy, UnitOfPower
+from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -89,6 +89,11 @@ SENSORS: tuple[PlanSensorDescription, ...] = (
         key="expected_pv", translation_key="expected_pv",
         native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT, value_fn=_expected_pv_w,
+    ),
+    # The setting itself, so automations can use the same value as the planner.
+    PlanSensorDescription(
+        key="reserve", translation_key="reserve",
+        native_unit_of_measurement=PERCENTAGE, value_fn=lambda p: p.extra["reserve_pct"],
     ),
     PlanSensorDescription(
         key="plan_today", translation_key="plan_today", value_fn=lambda p: _day(p, 0)
