@@ -2,6 +2,10 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.5.0 – 2026-12-10
+- Verbrauchsprognose: Die Stundenwerte werden so skaliert, dass sie zum typischen Tagesverbrauch passen (ab 3 vollständigen Tagen).
+- Optional: Außentemperatur-Sensor und Wettervorhersage, damit die Tagesmenge dem Wetter folgt (ab 5 Tagen mit genügend Temperaturunterschied).
+
 ## 0.4.0 – 2026-12-09
 - „Halten“ heißt jetzt „Nur Solarladen“: Zustand `solar_only` statt `hold`, Kürzel `S` statt `H`.
 

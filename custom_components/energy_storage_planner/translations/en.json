@@ -18,7 +18,9 @@
           "min_saving_eur": "Minimum saving for a plan (EUR)",
           "horizon_hours": "Planning horizon (hours)",
           "update_minutes": "Recalculate every (minutes)",
-          "history_days": "History for the load profile (days)"
+          "history_days": "History for the load profile (days)",
+          "temperature_entity": "Outdoor temperature sensor (optional)",
+          "weather_entity": "Weather forecast (optional)"
         }
       }
     },
@@ -40,7 +42,9 @@
           "min_saving_eur": "Minimum saving for a plan (EUR)",
           "horizon_hours": "Planning horizon (hours)",
           "update_minutes": "Recalculate every (minutes)",
-          "history_days": "History for the load profile (days)"
+          "history_days": "History for the load profile (days)",
+          "temperature_entity": "Outdoor temperature sensor (optional)",
+          "weather_entity": "Weather forecast (optional)"
         }
       }
     }

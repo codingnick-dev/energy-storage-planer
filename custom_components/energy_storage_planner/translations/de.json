@@ -18,7 +18,9 @@
           "min_saving_eur": "Mindestersparnis für einen Plan (EUR)",
           "horizon_hours": "Planungshorizont (Stunden)",
           "update_minutes": "Neu berechnen alle (Minuten)",
-          "history_days": "Historie für das Verbrauchsprofil (Tage)"
+          "history_days": "Historie für das Verbrauchsprofil (Tage)",
+          "temperature_entity": "Außentemperatur-Sensor (optional)",
+          "weather_entity": "Wettervorhersage (optional)"
         }
       }
     },
@@ -40,7 +42,9 @@
           "min_saving_eur": "Mindestersparnis für einen Plan (EUR)",
           "horizon_hours": "Planungshorizont (Stunden)",
           "update_minutes": "Neu berechnen alle (Minuten)",
-          "history_days": "Historie für das Verbrauchsprofil (Tage)"
+          "history_days": "Historie für das Verbrauchsprofil (Tage)",
+          "temperature_entity": "Außentemperatur-Sensor (optional)",
+          "weather_entity": "Wettervorhersage (optional)"
         }
       }
     }

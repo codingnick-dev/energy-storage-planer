@@ -7,7 +7,7 @@ Tibber price action and exposes a plan as sensors ("showcase").
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from homeassistant.components.recorder import get_instance
@@ -24,8 +24,10 @@ from .const import (
     CONF_CAPACITY, CONF_EFFICIENCY, CONF_FEED_IN, CONF_HISTORY_DAYS, CONF_HORIZON,
     CONF_INTERVAL, CONF_LOAD_ENTITY, CONF_MAX_POWER, CONF_MIN_SAVING,
     CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SOC_ENTITY,
-    CONF_WEAR, DEFAULTS, DOMAIN, PROFILE_REFRESH_HOURS,
+    CONF_TEMPERATURE_ENTITY, CONF_WEAR, CONF_WEATHER_ENTITY, DEFAULTS, DOMAIN,
+    PROFILE_REFRESH_HOURS,
 )
+from .core.daily import DailyModel, build_daily_model, daily_values, scale_factor
 from .core.forecast import (
     aggregate_hourly_mean, aggregate_hourly_sum, day_length_hours, distribute_daily,
     hour_key, parse_wh_period,
@@ -49,6 +51,19 @@ def _num(state_obj, name: str) -> float:
         raise UpdateFailed(f"{name} has no numeric value: {state_obj.state}") from err
 
 
+def _row_time(row) -> datetime:
+    """Start time of a statistics row."""
+    t = row["start"]
+    if isinstance(t, (int, float)):
+        t = t / 1000 if t > 1e11 else t  # milliseconds or seconds
+        t = datetime.fromtimestamp(t, tz=timezone.utc)
+    return t
+
+
+def _rounded(value: float | None) -> float | None:
+    return None if value is None else round(value, 2)
+
+
 class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
     config_entry: EnergyStoragePlannerConfigEntry
 
@@ -64,6 +79,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         self._profile: LoadProfile | None = None
         self._profile_built: datetime | None = None
         self.profile_info: dict[str, Any] = {}
+        self._daily = DailyModel()
 
     # ------------------------------------------------------------------ #
     @property
@@ -94,6 +110,8 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         prices = await self._fetch_prices(now)
         pv = self._pv_hourly(now, tz)
         profile = await self._get_profile(now)
+        temperatures = await self._forecast_temperatures()
+        days: dict[date, dict[str, Any]] = {}
 
         slots: list[Slot] = []
         for i in range(int(c[CONF_HORIZON])):
@@ -102,9 +120,12 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             if k not in prices:
                 break  # no prices known beyond this point
             local = start.astimezone(tz)
+            day = local.date()
+            if day not in days:
+                days[day] = self._estimate_day(profile, day, temperatures.get(day))
             slots.append(
                 Slot(start=local, price=prices[k], pv_kwh=pv.get(k, 0.0),
-                     load_kwh=profile.expected(local))
+                     load_kwh=profile.expected(local) * days[day]["factor"])
             )
         if len(slots) < 2:
             raise UpdateFailed("Too few prices available (Tibber prices missing)")
@@ -120,8 +141,44 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         plan.extra.update(
             soc_kwh=soc_kwh, soc_pct=soc_pct, computed=now.isoformat(),
             profile=self.profile_info, max_charge_kw=p.max_charge_kw,
+            days={d.isoformat(): info for d, info in days.items()},
         )
         return plan
+
+    # ------------------------------------------------------------------ #
+    def _estimate_day(
+        self, profile: LoadProfile, day: date, temperature: float | None
+    ) -> dict[str, Any]:
+        """Expected consumption of one day, and the factor for its hours."""
+        kwh = self._daily.expected(temperature)
+        return {
+            "temperature": None if temperature is None else round(temperature, 1),
+            "expected_kwh": None if kwh is None else round(kwh, 1),
+            "factor": round(scale_factor(profile, day, kwh), 3),
+        }
+
+    async def _forecast_temperatures(self) -> dict[date, float]:
+        """Average temperature per coming day from the weather forecast."""
+        ent = self._cfg.get(CONF_WEATHER_ENTITY)
+        if not ent or not self._cfg.get(CONF_TEMPERATURE_ENTITY):
+            return {}
+        try:
+            resp = await self.hass.services.async_call(
+                "weather", "get_forecasts", {"entity_id": ent, "type": "daily"},
+                blocking=True, return_response=True,
+            )
+            out: dict[date, float] = {}
+            for f in resp[ent]["forecast"]:
+                high = f.get("temperature")
+                if high is None:
+                    continue
+                low = f.get("templow")
+                when = dt_util.as_local(datetime.fromisoformat(f["datetime"]))
+                out[when.date()] = (high + (high if low is None else low)) / 2
+            return out
+        except Exception as err:  # noqa: BLE001 - the plan works without it
+            _LOGGER.warning("No temperature forecast from %s: %s", ent, err)
+            return {}
 
     # ------------------------------------------------------------------ #
     async def _fetch_prices(self, now: datetime) -> dict[int, float]:
@@ -229,18 +286,43 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             val = r.get("change") if use_change else r.get("mean")
             if val is None:
                 continue
-            t = r["start"]
-            if isinstance(t, (int, float)):
-                t = t / 1000 if t > 1e11 else t  # milliseconds or seconds
-                t = datetime.fromtimestamp(t, tz=timezone.utc)
-            samples.append((t.astimezone(tz), float(val) * factor))
+            samples.append((_row_time(r).astimezone(tz), float(val) * factor))
 
         prof = build_load_profile(samples)
+        self._daily = build_daily_model(
+            daily_values(samples, total=True),
+            await self._temperature_history(start, end),
+        )
         self.profile_info = {
             "source": "meter difference" if use_change else "hourly mean power",
             "history_hours": prof.sample_count,
             "median_overall_kwh_h": round(prof.overall, 3),
+            "complete_days": self._daily.days,
+            "typical_day_kwh": _rounded(self._daily.typical_kwh),
+            "kwh_per_degree": _rounded(self._daily.kwh_per_degree),
         }
         if prof.sample_count < 24:
             _LOGGER.warning("Only %s hours of history for the load profile", prof.sample_count)
         return prof
+
+    async def _temperature_history(
+        self, start: datetime, end: datetime
+    ) -> dict[date, float]:
+        """Average outdoor temperature of past days (empty if not set up)."""
+        ent = self._cfg.get(CONF_TEMPERATURE_ENTITY)
+        if not ent:
+            return {}
+
+        def _query():
+            return statistics_during_period(
+                self.hass, start, end, {ent}, "hour", None, {"mean"}
+            ).get(ent, [])
+
+        rows = await get_instance(self.hass).async_add_executor_job(_query)
+        tz = dt_util.get_default_time_zone()
+        samples = [
+            (_row_time(r).astimezone(tz), float(r["mean"]))
+            for r in rows
+            if r.get("mean") is not None
+        ]
+        return daily_values(samples, total=False, min_hours=18)

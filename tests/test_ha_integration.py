@@ -110,3 +110,49 @@ async def test_profile_from_real_statistics(recorder_mock, hass: HomeAssistant, 
     assert prof.expected(t18) == pytest.approx(2.0)   # 2000 W -> 2 kWh in the hour
     assert prof.expected(t03) == pytest.approx(0.6)
     assert coord.profile_info["source"] == "hourly mean power"
+
+
+async def test_daily_estimate_follows_temperature(recorder_mock, hass: HomeAssistant, enable_custom_integrations):
+    """Past load and temperature from the recorder + a weather forecast -> kWh for tomorrow."""
+    from homeassistant.components.recorder.models import StatisticData, StatisticMetaData, StatisticMeanType
+    from homeassistant.components.recorder.statistics import async_import_statistics
+    from custom_components.energy_storage_planner.coordinator import EnergyStoragePlannerCoordinator
+
+    def meta(entity, unit, unit_class):
+        return StatisticMetaData(mean_type=StatisticMeanType.ARITHMETIC, has_sum=False, name=entity,
+                                 source="recorder", statistic_id=entity,
+                                 unit_of_measurement=unit, unit_class=unit_class)
+
+    now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    load, temp = [], []
+    for i in range(1, 24 * 12):
+        t = now - timedelta(hours=i)
+        degrees = float(dt_util.as_local(t).toordinal() % 6 - 2)  # -2 .. 3 °C, changes daily
+        watts = 2000.0 - 100 * degrees  # each degree colder: 2.4 kWh more per day
+        load.append(StatisticData(start=t, mean=watts, min=watts, max=watts))
+        temp.append(StatisticData(start=t, mean=degrees, min=degrees, max=degrees))
+    async_import_statistics(hass, meta("sensor.load", "W", "power"), load)
+    async_import_statistics(hass, meta("sensor.outside", "°C", "temperature"), temp)
+    await async_wait_recording_done(hass)
+
+    tomorrow = (dt_util.now() + timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)
+
+    async def fake_forecast(call):
+        return {"weather.home": {"forecast": [
+            {"datetime": tomorrow.isoformat(), "temperature": 2.0, "templow": -2.0}]}}
+
+    hass.services.async_register("weather", "get_forecasts", fake_forecast,
+                                 supports_response=SupportsResponse.ONLY)
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        "soc_entity": "sensor.soc", "load_entity": "sensor.load",
+        "pv_today_entity": "sensor.pv_a", "pv_tomorrow_entity": "sensor.pv_b",
+        "temperature_entity": "sensor.outside", "weather_entity": "weather.home"})
+    entry.add_to_hass(hass)
+    coord = EnergyStoragePlannerCoordinator(hass, entry)
+    profile = await coord._build_profile(dt_util.now())
+    temperatures = await coord._forecast_temperatures()
+
+    assert temperatures[tomorrow.date()] == pytest.approx(0.0)
+    assert coord.profile_info["kwh_per_degree"] == pytest.approx(-2.4, abs=0.1)
+    day = coord._estimate_day(profile, tomorrow.date(), temperatures[tomorrow.date()])
+    assert day["expected_kwh"] == pytest.approx(48.0, abs=0.5)

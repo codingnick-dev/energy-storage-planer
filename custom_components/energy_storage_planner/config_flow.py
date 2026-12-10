@@ -14,12 +14,26 @@ from .const import (
     CONF_CAPACITY, CONF_EFFICIENCY, CONF_FEED_IN, CONF_HISTORY_DAYS, CONF_HORIZON,
     CONF_INTERVAL, CONF_LOAD_ENTITY, CONF_MAX_POWER, CONF_MIN_SAVING,
     CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SOC_ENTITY,
-    CONF_WEAR, DEFAULTS, DOMAIN,
+    CONF_TEMPERATURE_ENTITY, CONF_WEAR, CONF_WEATHER_ENTITY, DEFAULTS, DOMAIN,
 )
 
 
 def _ent(**kw):
     return selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", **kw))
+
+
+def _weather_fields(d: dict[str, Any]) -> dict:
+    """Optional entities; "suggested_value" keeps them removable."""
+    return {
+        vol.Optional(
+            CONF_TEMPERATURE_ENTITY,
+            description={"suggested_value": d.get(CONF_TEMPERATURE_ENTITY)},
+        ): _ent(device_class="temperature"),
+        vol.Optional(
+            CONF_WEATHER_ENTITY,
+            description={"suggested_value": d.get(CONF_WEATHER_ENTITY)},
+        ): selector.EntitySelector(selector.EntitySelectorConfig(domain="weather")),
+    }
 
 
 def _num(lo, hi, step, unit=None):
@@ -40,6 +54,7 @@ def _schema(d: dict[str, Any], with_entities: bool = True) -> vol.Schema:
         fields[vol.Required(CONF_PV_TOMORROW_ENTITY, default=d.get(CONF_PV_TOMORROW_ENTITY))] = _ent()
     return vol.Schema({
         **fields,
+        **_weather_fields(d),
         vol.Required(CONF_CAPACITY, default=d.get(CONF_CAPACITY, DEFAULTS[CONF_CAPACITY])): _num(0.5, 200, 0.1, "kWh"),
         vol.Required(CONF_MAX_POWER, default=d.get(CONF_MAX_POWER, DEFAULTS[CONF_MAX_POWER])): _num(0.1, 50, 0.1, "kW"),
         vol.Required(CONF_EFFICIENCY, default=d.get(CONF_EFFICIENCY, DEFAULTS[CONF_EFFICIENCY])): _num(40, 100, 1, "%"),
@@ -70,10 +85,13 @@ class EnergyStoragePlannerConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class EnergyStoragePlannerOptionsFlow(OptionsFlow):
-    """Change parameters later (entities stay, numbers are editable)."""
+    """Change parameters later (the required entities stay as set up)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
+            # A cleared field is missing in user_input; store that explicitly.
+            for key in (CONF_TEMPERATURE_ENTITY, CONF_WEATHER_ENTITY):
+                user_input.setdefault(key, None)
             return self.async_create_entry(data=user_input)
         current = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(step_id="init", data_schema=_schema(current, with_entities=False))

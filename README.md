@@ -62,6 +62,8 @@ Alles unter `custom_components/energy_storage_planner/core/`:
 
 Zum Einstieg am besten `battery.py` lesen.
 
+**Tagesmenge:** Einzelne Stunden schwanken stark (eine Wärmepumpe läuft mal und mal nicht), ganze Tage viel weniger. Deshalb geben die Stundenwerte nur die **Form** des Tages vor und werden so skaliert, dass sie zusammen den erwarteten **Tagesverbrauch** ergeben. Das ist ab 3 vollständigen Tagen der Median der Tage. Sind unter *Konfigurieren* ein Außentemperatur-Sensor und eine Wettervorhersage eingetragen, folgt die Tagesmenge der Temperatur („jedes Grad kälter kostet X kWh mehr“), sobald 5 Tage mit mindestens 3 °C Unterschied vorliegen.
+
 **Verbrauchsprofil:** Median je *Wochentag und Stunde* aus der HA-Statistik (Standard 56 Tage), also ohne Hilfssensoren. Bei zu wenig Daten wird schrittweise gröber gerechnet (Werktag/Wochenende → Stunde → Gesamtmedian). Der Median ist robust gegen Ausreißer. Das Profil wird alle 6 h neu berechnet.
 
 **Wie oft neu rechnen?** Standard stündlich (Rechenzeit < 1 s). Wichtig ist das vor allem, weil die Preise für morgen erst am frühen Nachmittag erscheinen und sich der Ladestand ändert; alle 6 h würde den Plan oft zu spät aktualisieren. Einstellbar unter *Konfigurieren*.
