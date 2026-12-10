@@ -157,3 +157,17 @@ def test_saving_equals_cash_gain_plus_stored_energy_value():
     cash = plan.baseline_cost_eur - plan.plan_cost_eur
     stored = (e["plan_end_soc_kwh"] - e["baseline_end_soc_kwh"]) * plan.end_value_per_kwh
     assert plan.saving_eur == pytest.approx(cash + stored)
+
+
+@pytest.mark.parametrize("min_saving", [0.0, 100.0])  # plan accepted / rejected
+def test_below_reserve_never_says_normal_while_house_needs_power(min_saving):
+    p = BatteryParams(reserve_kwh=1.12, min_saving_eur=min_saving)
+    plan = plan_battery(make([0.40, 0.39, 0.38, 0.30, 0.45]), 0.9, p)
+    assert plan.slots[0].mode == SOLAR_ONLY
+    assert all(s.mode != NORMAL for s in plan.slots if s.soc_start_kwh <= p.reserve_kwh)
+
+
+def test_without_reserve_an_empty_battery_stays_normal():
+    p = BatteryParams(reserve_kwh=0, min_saving_eur=100)
+    plan = plan_battery(make([0.40, 0.39, 0.38]), 0.0, p)
+    assert plan.mode_string == "NNN"

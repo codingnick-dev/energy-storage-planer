@@ -2,6 +2,9 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.6.0 – 2026-12-10
+- Fehler behoben: Ist der Speicher an oder unter der Reserve, zeigt der Plan jetzt „Nur Solarladen“ statt „Normal“. Im Normalbetrieb würde der echte Speicher weiter entladen.
+
 ## 0.5.0 – 2026-12-10
 - Verbrauchsprognose: Die Stundenwerte werden so skaliert, dass sie zum typischen Tagesverbrauch passen (ab 3 vollständigen Tagen).
 - Optional: Außentemperatur-Sensor und Wettervorhersage, damit die Tagesmenge dem Wetter folgt (ab 5 Tagen mit genügend Temperaturunterschied).

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, tzinfo
 from itertools import groupby
 
-from .models import CHARGE, NORMAL, ONE_HOUR, Plan, PlanSlot
+from .models import CHARGE, NORMAL, ONE_HOUR, SOLAR_ONLY, Plan, PlanSlot
 
 
 def explain(plan: Plan, tz: tzinfo | None = None) -> str:
@@ -13,12 +13,19 @@ def explain(plan: Plan, tz: tzinfo | None = None) -> str:
     if not plan.slots:
         return "No planning horizon."
 
+    # With nothing else planned, the only special thing may be the reserve.
+    reserve_note = (
+        " The battery is at its reserve, so it is not discharged for now."
+        if not plan.active and plan.slots[0].mode == SOLAR_ONLY
+        else ""
+    )
+
     if plan.reason == "saving_too_small":
         return (
             "Normal mode: the best plan "
             f"({plan.extra.get('rejected_mode_string', '')}) would only save "
             f"{plan.extra.get('rejected_saving_eur', 0):.2f} EUR, "
-            "which is below the minimum saving."
+            "which is below the minimum saving." + reserve_note
         )
 
     if not plan.active:
@@ -26,7 +33,7 @@ def explain(plan: Plan, tz: tzinfo | None = None) -> str:
         return (
             "Normal mode: grid charging is not worthwhile in the planning period "
             f"(price range {min(prices) * 100:.1f}-{max(prices) * 100:.1f} ct/kWh, "
-            "nothing is left after losses and wear)."
+            "nothing is left after losses and wear)." + reserve_note
         )
 
     first_day = _local(plan.slots[0].start, tz).date()

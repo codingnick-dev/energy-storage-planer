@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import math
 import statistics
+from dataclasses import replace
 from datetime import tzinfo
 from typing import Callable, Iterator, Sequence
 
@@ -117,8 +118,28 @@ def plan_battery(
         plan.plan_cost_eur = normal_cost
         plan.saving_eur = 0.0
 
+    plan.slots = _protect_reserve(plan.slots, battery)
     plan.explanation = explain(plan, tz)
     return plan
+
+
+def _protect_reserve(slots: list[PlanSlot], battery: BatteryParams) -> list[PlanSlot]:
+    """At or below the reserve, say SOLAR_ONLY instead of NORMAL.
+
+    For the calculation both are the same there (nothing gets discharged). For
+    the real battery they are not: in normal mode it knows nothing about our
+    reserve and would keep discharging.
+    """
+    if battery.reserve_kwh <= 0:
+        return slots
+    return [
+        replace(s, mode=SOLAR_ONLY)
+        if s.mode == NORMAL
+        and s.load_kwh > s.pv_kwh
+        and s.soc_start_kwh <= battery.reserve_kwh + 0.05
+        else s
+        for s in slots
+    ]
 
 
 def _value_of_stored_kwh(slots: Sequence[Slot], battery: BatteryParams) -> float:
