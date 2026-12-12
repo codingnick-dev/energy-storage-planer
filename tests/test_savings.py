@@ -32,4 +32,5 @@ def test_display_compares_with_a_fixed_price_and_includes_solar():
     # 1 kWh from the grid at 30 ct, 2 kWh solar used directly.
     day = evaluate_day([hour(0, 0.30, 3.0, 1.0, pv=2.0)], 0.0, P, 0.38)
     assert day["display_real"] == pytest.approx(3 * 0.38 - 0.30)
+    assert day["cost_fixed"] == pytest.approx(0.38)  # 1 kWh at the fixed tariff
     assert add_up([day, day])["display_real"] == pytest.approx(1.68)

@@ -83,7 +83,9 @@ def evaluate_day(
         "real": ([(max(h.grid_kwh, 0.0), max(-h.grid_kwh, 0.0)) for h in hours], real_soc_end_kwh),
     }
     cost_none = bill(none, soc_start)
-    result = {"hours": len(hours), "cost_none": cost_none}
+    # No battery and a fixed tariff instead of hourly prices.
+    cost_fixed = sum(b * reference_price - s * battery.feed_in_tariff for b, s in none)
+    result = {"hours": len(hours), "cost_none": cost_none, "cost_fixed": cost_fixed}
     for name in SCENARIOS:
         flows, soc_end = scenarios[name]
         result[f"saving_{name}"] = cost_none - bill(flows, soc_end)

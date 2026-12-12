@@ -25,7 +25,7 @@
           "sg_surplus_kw": "SG Ready from this solar surplus",
           "pv_power_entity": "PV power (measured)",
           "grid_power_entity": "Grid power (measured, positive = buying)",
-          "reference_price_ct": "Reference price for E3DC-style savings"
+          "reference_price_ct": "Fixed electricity tariff (for comparison)"
         }
       }
     },
@@ -54,7 +54,7 @@
           "sg_surplus_kw": "SG Ready from this solar surplus",
           "pv_power_entity": "PV power (measured)",
           "grid_power_entity": "Grid power (measured, positive = buying)",
-          "reference_price_ct": "Reference price for E3DC-style savings"
+          "reference_price_ct": "Fixed electricity tariff (for comparison)"
         }
       }
     }

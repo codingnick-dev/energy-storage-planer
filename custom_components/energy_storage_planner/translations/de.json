@@ -25,7 +25,7 @@
           "sg_surplus_kw": "SG Ready: ab diesem Solarüberschuss",
           "pv_power_entity": "PV-Leistung (gemessen)",
           "grid_power_entity": "Netzleistung (gemessen, positiv = Bezug)",
-          "reference_price_ct": "Vergleichspreis für die E3DC-Rechnung"
+          "reference_price_ct": "Fester Stromtarif zum Vergleich"
         }
       }
     },
@@ -54,7 +54,7 @@
           "sg_surplus_kw": "SG Ready: ab diesem Solarüberschuss",
           "pv_power_entity": "PV-Leistung (gemessen)",
           "grid_power_entity": "Netzleistung (gemessen, positiv = Bezug)",
-          "reference_price_ct": "Vergleichspreis für die E3DC-Rechnung"
+          "reference_price_ct": "Fester Stromtarif zum Vergleich"
         }
       }
     }
