@@ -89,11 +89,22 @@
       },
       "explanation": {
         "name": "Erklärung"
+      },
+      "day_plan_mode": {
+        "name": "Modus laut Tagesplan",
+        "state": {
+          "normal": "Normalbetrieb",
+          "solar_only": "Nur Solarladen",
+          "grid_charge": "Netzladen"
+        }
       }
     },
     "binary_sensor": {
       "sg_ready": {
         "name": "SG Ready"
+      },
+      "day_plan_sg_ready": {
+        "name": "SG Ready laut Tagesplan"
       }
     }
   },

@@ -89,11 +89,22 @@
       },
       "explanation": {
         "name": "Explanation"
+      },
+      "day_plan_mode": {
+        "name": "Day plan mode",
+        "state": {
+          "normal": "Normal",
+          "solar_only": "Solar only",
+          "grid_charge": "Grid charge"
+        }
       }
     },
     "binary_sensor": {
       "sg_ready": {
         "name": "SG Ready"
+      },
+      "day_plan_sg_ready": {
+        "name": "Day plan SG Ready"
       }
     }
   },

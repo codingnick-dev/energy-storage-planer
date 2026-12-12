@@ -4,6 +4,7 @@ Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.j
 
 ## 0.9.0 – 2026-12-12
 - Neuer Binärsensor „SG Ready“: an beim Netzladen oder bei ungenutztem Solarüberschuss, mit einstellbarer Mindestlaufzeit. Es wird nichts geschaltet.
+- Der erste Plan des Tages wird gespeichert („Modus laut Tagesplan“, „SG Ready laut Tagesplan“), zum Vergleich mit dem, was passiert ist.
 - Neuberechnung zur vollen und zur halben Stunde.
 - Die laufende Stunde rechnet nur mit der Leistung, die in der Restzeit möglich ist.
 

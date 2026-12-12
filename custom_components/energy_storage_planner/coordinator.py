@@ -17,6 +17,7 @@ from homeassistant.components.recorder.statistics import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -36,6 +37,7 @@ from .core.forecast import (
 from .core.planner import BatteryParams, Plan, Slot, plan_battery
 from .core.profile import LoadProfile, build_load_profile
 from .core.sg_ready import SgReady, reason_for, switch
+from .core.day_plan import snapshot
 
 _LOGGER = logging.getLogger(__name__)
 _HOUR = timedelta(hours=1)
@@ -83,6 +85,9 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         self.profile_info: dict[str, Any] = {}
         self._daily = DailyModel()
         self._sg_ready = SgReady()
+        # The first plan of the day, saved to disk so a restart keeps it.
+        self._day_plan: dict | None = None
+        self._day_plan_store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.day_plan")
 
     # ------------------------------------------------------------------ #
     @property
@@ -164,8 +169,20 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
                 "reason": self._sg_ready.reason,
                 "since": since.isoformat() if since else None,
             },
+            day_plan=await self._keep_day_plan(plan, now, surplus_kw),
         )
         return plan
+
+    # ------------------------------------------------------------------ #
+    async def _keep_day_plan(self, plan: Plan, now: datetime, surplus_kw: float) -> dict:
+        """The first plan of today. Later calculations don't change it."""
+        today = now.date().isoformat()
+        if self._day_plan is None:
+            self._day_plan = await self._day_plan_store.async_load()
+        if self._day_plan is None or self._day_plan["date"] != today:
+            self._day_plan = snapshot(plan, now, surplus_kw)
+            await self._day_plan_store.async_save(self._day_plan)
+        return self._day_plan
 
     # ------------------------------------------------------------------ #
     def _estimate_day(

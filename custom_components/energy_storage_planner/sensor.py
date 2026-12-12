@@ -21,12 +21,19 @@ from .const import DOMAIN
 from .coordinator import EnergyStoragePlannerConfigEntry, EnergyStoragePlannerCoordinator
 from .core.planner import CHARGE, MODE_NAMES, NORMAL, SOLAR_ONLY, Plan, PlanSlot
 from .core.sg_ready import reason_for
+from .core.day_plan import hour_of
 
 _MODE_STATE = {NORMAL: "normal", SOLAR_ONLY: "solar_only", CHARGE: "grid_charge"}
 
 
 def _current_mode(plan: Plan) -> str:
     return _MODE_STATE[plan.mode_at(dt_util.now())]
+
+
+def _day_plan_mode(plan: Plan) -> str | None:
+    """Mode that this hour had in the plan made at the start of the day."""
+    hour = hour_of(plan.extra["day_plan"], dt_util.now())
+    return None if hour is None else _MODE_STATE[hour["mode"]]
 
 
 def _current_slot(plan: Plan) -> tuple[PlanSlot | None, float]:
@@ -72,6 +79,11 @@ SENSORS: tuple[PlanSensorDescription, ...] = (
         key="mode", translation_key="mode",
         device_class=SensorDeviceClass.ENUM, options=["normal", "solar_only", "grid_charge"],
         value_fn=_current_mode,
+    ),
+    PlanSensorDescription(
+        key="day_plan_mode", translation_key="day_plan_mode",
+        device_class=SensorDeviceClass.ENUM, options=["normal", "solar_only", "grid_charge"],
+        value_fn=_day_plan_mode,
     ),
     PlanSensorDescription(
         key="charge_power", translation_key="charge_power",
@@ -153,7 +165,9 @@ class PlanSensor(CoordinatorEntity[EnergyStoragePlannerCoordinator], SensorEntit
         key = self.entity_description.key
         if key == "explanation":
             return {"explanation_full": plan.explanation, "reason": plan.reason or "plan_active",
-                    "inputs": plan.extra}
+                    "inputs": {k: v for k, v in plan.extra.items() if k != "day_plan"}}
+        if key == "day_plan_mode":
+            return {"made": plan.extra["day_plan"]["made"], "hours": plan.extra["day_plan"]["hours"]}
         if key == "mode":
             tz = dt_util.get_default_time_zone()
             now = dt_util.now()

@@ -67,6 +67,8 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
         assert float(state_of("reserve").state) == 10  # the default setting
         sg = reg.async_get_entity_id("binary_sensor", DOMAIN, f"{entry.entry_id}_sg_ready")
         assert hass.states.get(sg).state in ("on", "off")
+        assert state_of("day_plan_mode").state in ("normal", "solar_only", "grid_charge")
+        assert state_of("day_plan_mode").attributes["hours"]
         mode = state_of("mode")
         assert mode.state in ("normal", "solar_only", "grid_charge")
         assert len(mode.attributes["hours"]) >= 12
