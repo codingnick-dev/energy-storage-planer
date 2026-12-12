@@ -25,7 +25,8 @@ from .const import (
     CONF_CAPACITY, CONF_EFFICIENCY, CONF_FEED_IN, CONF_HISTORY_DAYS, CONF_HORIZON,
     CONF_INTERVAL, CONF_LOAD_ENTITY, CONF_MAX_POWER, CONF_MIN_SAVING,
     CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SG_MIN_MINUTES,
-    CONF_SG_SURPLUS_KW, CONF_SOC_ENTITY,
+    CONF_SG_SURPLUS_KW, CONF_SOC_ENTITY, CONF_GRID_POWER_ENTITY, CONF_PV_POWER_ENTITY,
+    CONF_REFERENCE_PRICE, SAVINGS_DAYS,
     CONF_TEMPERATURE_ENTITY, CONF_WEAR, CONF_WEATHER_ENTITY, DEFAULTS, DOMAIN,
     PROFILE_REFRESH_HOURS,
 )
@@ -38,6 +39,7 @@ from .core.planner import BatteryParams, Plan, Slot, plan_battery
 from .core.profile import LoadProfile, build_load_profile
 from .core.sg_ready import SgReady, reason_for, switch
 from .core.day_plan import snapshot
+from .core.savings import MeasuredHour, add_up, evaluate_day
 
 _LOGGER = logging.getLogger(__name__)
 _HOUR = timedelta(hours=1)
@@ -88,6 +90,9 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         # The first plan of the day, saved to disk so a restart keeps it.
         self._day_plan: dict | None = None
         self._day_plan_store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.day_plan")
+        # What the planner wanted in each past hour, for the savings comparison.
+        self._journal: dict | None = None
+        self._journal_store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.journal")
 
     # ------------------------------------------------------------------ #
     @property
@@ -171,6 +176,8 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             },
             day_plan=await self._keep_day_plan(plan, now, surplus_kw),
         )
+        await self._write_journal(base, plan.slots[0], soc_kwh)
+        plan.extra["savings"] = await self._savings(base, p)
         return plan
 
     # ------------------------------------------------------------------ #
@@ -183,6 +190,90 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             self._day_plan = snapshot(plan, now, surplus_kw)
             await self._day_plan_store.async_save(self._day_plan)
         return self._day_plan
+
+    # ------------------------------------------------------------------ #
+    async def _write_journal(self, hour: datetime, slot, soc_kwh: float) -> None:
+        """Note what the planner wants at the start of each hour."""
+        if self._journal is None:
+            self._journal = await self._journal_store.async_load() or {}
+        key = hour.isoformat()
+        if key in self._journal:
+            return
+        self._journal[key] = {
+            "price": slot.price, "mode": slot.mode,
+            "charge": slot.grid_charge_kwh, "soc": soc_kwh,
+        }
+        oldest = (hour - timedelta(days=SAVINGS_DAYS + 1)).isoformat()
+        self._journal = {k: v for k, v in self._journal.items() if k >= oldest}
+        await self._journal_store.async_save(self._journal)
+
+    async def _savings(self, now_hour: datetime, params: BatteryParams) -> dict | None:
+        """Compare the past days. None if the measured values are not set up."""
+        pv_entity = self._cfg.get(CONF_PV_POWER_ENTITY)
+        grid_entity = self._cfg.get(CONF_GRID_POWER_ENTITY)
+        if not pv_entity or not grid_entity:
+            return None
+        start = now_hour - timedelta(days=SAVINGS_DAYS)
+        try:
+            load, _ = await self._hourly_kwh(self._cfg[CONF_LOAD_ENTITY], start, now_hour)
+            pv, _ = await self._hourly_kwh(pv_entity, start, now_hour)
+            grid, _ = await self._hourly_kwh(grid_entity, start, now_hour)
+        except Exception as err:  # noqa: BLE001 - the plan works without it
+            _LOGGER.warning("Savings comparison not possible: %s", err)
+            return None
+
+        days: dict[date, list[MeasuredHour]] = {}
+        soc_after: dict[date, float] = {}
+        for key, entry in sorted(self._journal.items()):
+            hour = datetime.fromisoformat(key)
+            if hour >= now_hour or not (hour in load and hour in pv and hour in grid):
+                continue  # not over yet, or nothing measured
+            day = dt_util.as_local(hour).date()
+            days.setdefault(day, []).append(MeasuredHour(
+                hour, entry["price"], load[hour], pv[hour], grid[hour],
+                entry["mode"], entry["charge"], entry["soc"],
+            ))
+            following = self._journal.get((hour + _HOUR).isoformat(), entry)
+            soc_after[day] = following["soc"]
+
+        reference = float(self._cfg[CONF_REFERENCE_PRICE]) / 100
+        results = [
+            {"date": day.isoformat(), **{
+                k: round(v, 2) for k, v in
+                evaluate_day(hours, soc_after[day], params, reference).items()
+            }}
+            for day, hours in days.items()
+        ]
+        return {"days": results, "total": add_up(results), "reference_price_ct": reference * 100}
+
+    async def _hourly_kwh(
+        self, entity: str, start: datetime, end: datetime
+    ) -> tuple[dict[datetime, float], str]:
+        """Energy per hour from long-term statistics, and how it was derived."""
+
+        def _query():
+            meta = get_metadata(self.hass, statistic_ids={entity})
+            if entity not in meta:
+                raise ValueError(
+                    f"No long-term statistics for {entity} (sensor needs a state_class)"
+                )
+            rows = statistics_during_period(
+                self.hass, start, end, {entity}, "hour", None, {"mean", "change"}
+            ).get(entity, [])
+            return meta[entity][1], rows
+
+        meta, rows = await get_instance(self.hass).async_add_executor_job(_query)
+        unit = (meta.get("unit_of_measurement") or "").strip()
+        use_change = unit in ("Wh", "kWh", "MWh")  # meter -> difference, power -> mean
+        factor = {"Wh": 1e-3, "kWh": 1.0, "MWh": 1e3, "W": 1e-3, "kW": 1.0, "MW": 1e3}.get(unit)
+        if factor is None:
+            raise ValueError(f"Unknown unit {unit!r} on {entity}")
+        values = {}
+        for r in rows:
+            val = r.get("change") if use_change else r.get("mean")
+            if val is not None:
+                values[_row_time(r).astimezone(timezone.utc)] = float(val) * factor
+        return values, "meter difference" if use_change else "hourly mean power"
 
     # ------------------------------------------------------------------ #
     def _estimate_day(
@@ -298,34 +389,9 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         days = int(self._cfg[CONF_HISTORY_DAYS])
         end = now.astimezone(timezone.utc)
         start = end - timedelta(days=days)
-        instance = get_instance(self.hass)
-
-        def _query():
-            meta = get_metadata(self.hass, statistic_ids={ent})
-            if ent not in meta:
-                raise ValueError(
-                    f"No long-term statistics for {ent} (sensor needs a state_class)"
-                )
-            m = meta[ent][1]
-            rows = statistics_during_period(
-                self.hass, start, end, {ent}, "hour", None, {"mean", "change"}
-            ).get(ent, [])
-            return m, rows
-
-        m, rows = await instance.async_add_executor_job(_query)
-        unit = (m.get("unit_of_measurement") or "").strip()
-        use_change = unit in ("Wh", "kWh", "MWh")  # meter -> difference, power -> mean
-        factor = {"Wh": 1e-3, "kWh": 1.0, "MWh": 1e3, "W": 1e-3, "kW": 1.0, "MW": 1e3}.get(unit)
-        if factor is None:
-            raise ValueError(f"Unknown unit {unit!r} on {ent}")
-
+        values, source = await self._hourly_kwh(ent, start, end)
         tz = dt_util.get_default_time_zone()
-        samples: list[tuple[datetime, float]] = []
-        for r in rows:
-            val = r.get("change") if use_change else r.get("mean")
-            if val is None:
-                continue
-            samples.append((_row_time(r).astimezone(tz), float(val) * factor))
+        samples = [(hour.astimezone(tz), kwh) for hour, kwh in values.items()]
 
         prof = build_load_profile(samples)
         self._daily = build_daily_model(
@@ -333,7 +399,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             await self._temperature_history(start, end),
         )
         self.profile_info = {
-            "source": "meter difference" if use_change else "hourly mean power",
+            "source": source,
             "history_hours": prof.sample_count,
             "median_overall_kwh_h": round(prof.overall, 3),
             "complete_days": self._daily.days,

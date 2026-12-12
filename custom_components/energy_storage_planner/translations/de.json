@@ -22,7 +22,10 @@
           "temperature_entity": "Außentemperatur-Sensor (optional)",
           "weather_entity": "Wettervorhersage (optional)",
           "sg_min_minutes": "SG Ready: Mindestlaufzeit",
-          "sg_surplus_kw": "SG Ready: ab diesem Solarüberschuss"
+          "sg_surplus_kw": "SG Ready: ab diesem Solarüberschuss",
+          "pv_power_entity": "PV-Leistung (gemessen)",
+          "grid_power_entity": "Netzleistung (gemessen, positiv = Bezug)",
+          "reference_price_ct": "Vergleichspreis für die E3DC-Rechnung"
         }
       }
     },
@@ -48,7 +51,10 @@
           "temperature_entity": "Außentemperatur-Sensor (optional)",
           "weather_entity": "Wettervorhersage (optional)",
           "sg_min_minutes": "SG Ready: Mindestlaufzeit",
-          "sg_surplus_kw": "SG Ready: ab diesem Solarüberschuss"
+          "sg_surplus_kw": "SG Ready: ab diesem Solarüberschuss",
+          "pv_power_entity": "PV-Leistung (gemessen)",
+          "grid_power_entity": "Netzleistung (gemessen, positiv = Bezug)",
+          "reference_price_ct": "Vergleichspreis für die E3DC-Rechnung"
         }
       }
     }
@@ -97,6 +103,9 @@
           "solar_only": "Nur Solarladen",
           "grid_charge": "Netzladen"
         }
+      },
+      "comparison": {
+        "name": "Ersparnis Planer gegen ohne Speicher"
       }
     },
     "binary_sensor": {

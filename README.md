@@ -30,6 +30,7 @@ Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Akt
 | Reserve | Die eingestellte Reserve in %, z. B. als Grenze in einer Automation |
 | SG Ready (Binärsensor) | Signal für die Wärmepumpe: an beim Netzladen oder bei Solarüberschuss, den der Speicher nicht aufnimmt. Mindestlaufzeit und Schwelle unter *Konfigurieren*. Es wird nichts geschaltet |
 | Modus laut Tagesplan, SG Ready laut Tagesplan | Was der erste Plan des Tages für die laufende Stunde vorsah. Bleibt unverändert, auch wenn der Planer später umplant |
+| Ersparnis Planer gegen ohne Speicher | Vergleich der letzten 30 Tage mit Messwerten: Planer (simuliert), normaler Eigenverbrauch (simuliert) und E3DC (gemessen), je gegen „ohne Speicher“. Braucht PV- und Netzleistung unter *Konfigurieren* |
 | Geplante Ladeleistung | Watt, mit denen in der laufenden Stunde aus dem Netz geladen werden soll; 0, wenn nicht Netzladen |
 | Geplantes Netzladen | kWh, die im Plan aus dem Netz geladen werden |
 | Erklärung | Klartext, z. B. „Grid charge tomorrow 03:00-05:00: 11.8 kWh at avg 18.0 ct/kWh …“ (der Text ist englisch) oder warum *nicht* geladen wird |

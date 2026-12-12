@@ -15,6 +15,7 @@ class HourResult(NamedTuple):
     cost_eur: float  # money spent (negative = earned)
     grid_charge_kwh: float  # bought from the grid to charge the battery
     solar_sold_kwh: float  # solar power sent to the grid
+    bought_kwh: float  # everything taken from the grid
 
 
 def step_hour(
@@ -70,4 +71,4 @@ def step_hour(
         - solar_sold * battery.feed_in_tariff
         + grid_into_battery * battery.wear_cost_per_kwh
     )
-    return HourResult(soc_end, cost, grid_into_battery, solar_sold)
+    return HourResult(soc_end, cost, grid_into_battery, solar_sold, bought_from_grid)

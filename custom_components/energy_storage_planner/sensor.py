@@ -122,6 +122,12 @@ SENSORS: tuple[PlanSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1, value_fn=lambda p: round(p.total_grid_charge_kwh, 2),
     ),
+    # Planner compared with having no battery, over the measured days.
+    PlanSensorDescription(
+        key="comparison", translation_key="comparison",
+        native_unit_of_measurement="EUR", suggested_display_precision=2,
+        value_fn=lambda p: (p.extra["savings"] or {}).get("total", {}).get("saving_planner"),
+    ),
     PlanSensorDescription(
         key="explanation", translation_key="explanation",
         value_fn=lambda p: p.explanation[:255],
@@ -141,7 +147,7 @@ class PlanSensor(CoordinatorEntity[EnergyStoragePlannerCoordinator], SensorEntit
     _attr_has_entity_name = True
     entity_description: PlanSensorDescription
     # Do not write large attributes to the database.
-    _unrecorded_attributes = frozenset({"hours", "explanation_full", "inputs"})
+    _unrecorded_attributes = frozenset({"hours", "explanation_full", "inputs", "days", "total"})
 
     def __init__(self, coordinator, description: PlanSensorDescription, entry_id: str) -> None:
         super().__init__(coordinator)
@@ -165,9 +171,11 @@ class PlanSensor(CoordinatorEntity[EnergyStoragePlannerCoordinator], SensorEntit
         key = self.entity_description.key
         if key == "explanation":
             return {"explanation_full": plan.explanation, "reason": plan.reason or "plan_active",
-                    "inputs": {k: v for k, v in plan.extra.items() if k != "day_plan"}}
+                    "inputs": {k: v for k, v in plan.extra.items() if k not in ("day_plan", "savings")}}
         if key == "day_plan_mode":
             return {"made": plan.extra["day_plan"]["made"], "hours": plan.extra["day_plan"]["hours"]}
+        if key == "comparison":
+            return plan.extra["savings"]
         if key == "mode":
             tz = dt_util.get_default_time_zone()
             now = dt_util.now()

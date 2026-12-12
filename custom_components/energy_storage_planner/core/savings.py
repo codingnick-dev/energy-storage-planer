@@ -1,0 +1,96 @@
+"""What did a day cost, and what would it have cost otherwise?
+
+The same measured consumption, solar power and prices are played through four
+times:
+
+* none      no battery at all
+* standard  plain self-consumption (simulated)
+* planner   the battery follows the planner (simulated)
+* real      what the E3DC actually did (measured grid power)
+
+"saving" is the money saved compared to having no battery. Energy that is left
+in the battery at the end of the day counts too.
+
+"display" is a guess at how the E3DC portal counts its savings: everything the
+house did not sell, at a fixed reference price, minus what was bought. It also
+contains the value of the solar power itself, so it is much larger.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from datetime import datetime
+
+from .battery import step_hour
+from .models import NORMAL, BatteryParams, Slot
+
+
+@dataclass(frozen=True)
+class MeasuredHour:
+    start: datetime
+    price: float  # EUR/kWh
+    load_kwh: float
+    pv_kwh: float
+    grid_kwh: float  # positive = bought, negative = sold
+    mode: str  # what the planner wanted in this hour
+    grid_charge_kwh: float
+    soc_kwh: float  # real battery content at the start of the hour
+
+
+SCENARIOS = ("standard", "planner", "real")
+
+
+def _simulate(hours, battery, soc_kwh, *, follow_planner):
+    """(bought, sold) per hour and the battery content at the end."""
+    flows = []
+    for h in hours:
+        result = step_hour(
+            battery,
+            Slot(h.start, h.price, h.pv_kwh, h.load_kwh),
+            soc_kwh,
+            h.mode if follow_planner else NORMAL,
+            h.grid_charge_kwh if follow_planner else 0.0,
+        )
+        soc_kwh = result.soc_end_kwh
+        flows.append((result.bought_kwh, result.solar_sold_kwh))
+    return flows, soc_kwh
+
+
+def evaluate_day(
+    hours: list[MeasuredHour], real_soc_end_kwh: float,
+    battery: BatteryParams, reference_price: float,
+) -> dict[str, float]:
+    soc_start = hours[0].soc_kwh
+    pv_total = sum(h.pv_kwh for h in hours)
+    mean_price = sum(h.price for h in hours) / len(hours)
+
+    def bill(flows, soc_end):
+        """Money for the day, corrected for what is now more (or less) stored."""
+        cost = sum(b * h.price - s * battery.feed_in_tariff for h, (b, s) in zip(hours, flows))
+        stored = (soc_end - soc_start) * battery.one_way_efficiency * mean_price
+        return cost - stored
+
+    def display(flows):
+        bought = sum(b for b, _ in flows)
+        sold = sum(s for _, s in flows)
+        paid = sum(b * h.price for h, (b, _) in zip(hours, flows))
+        return (bought + pv_total - sold) * reference_price - paid
+
+    none = [(max(h.load_kwh - h.pv_kwh, 0.0), max(h.pv_kwh - h.load_kwh, 0.0)) for h in hours]
+    scenarios = {
+        "standard": _simulate(hours, replace(battery, reserve_kwh=0.0), soc_start, follow_planner=False),
+        "planner": _simulate(hours, battery, soc_start, follow_planner=True),
+        "real": ([(max(h.grid_kwh, 0.0), max(-h.grid_kwh, 0.0)) for h in hours], real_soc_end_kwh),
+    }
+    cost_none = bill(none, soc_start)
+    result = {"hours": len(hours), "cost_none": cost_none}
+    for name in SCENARIOS:
+        flows, soc_end = scenarios[name]
+        result[f"saving_{name}"] = cost_none - bill(flows, soc_end)
+        result[f"display_{name}"] = display(flows)
+    return result
+
+
+def add_up(days: list[dict]) -> dict[str, float]:
+    keys = [k for k in days[0] if k != "date"] if days else []
+    return {k: round(sum(d[k] for d in days), 2) for k in keys}

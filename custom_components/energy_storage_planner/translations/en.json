@@ -22,7 +22,10 @@
           "temperature_entity": "Outdoor temperature sensor (optional)",
           "weather_entity": "Weather forecast (optional)",
           "sg_min_minutes": "SG Ready minimum on time",
-          "sg_surplus_kw": "SG Ready from this solar surplus"
+          "sg_surplus_kw": "SG Ready from this solar surplus",
+          "pv_power_entity": "PV power (measured)",
+          "grid_power_entity": "Grid power (measured, positive = buying)",
+          "reference_price_ct": "Reference price for E3DC-style savings"
         }
       }
     },
@@ -48,7 +51,10 @@
           "temperature_entity": "Outdoor temperature sensor (optional)",
           "weather_entity": "Weather forecast (optional)",
           "sg_min_minutes": "SG Ready minimum on time",
-          "sg_surplus_kw": "SG Ready from this solar surplus"
+          "sg_surplus_kw": "SG Ready from this solar surplus",
+          "pv_power_entity": "PV power (measured)",
+          "grid_power_entity": "Grid power (measured, positive = buying)",
+          "reference_price_ct": "Reference price for E3DC-style savings"
         }
       }
     }
@@ -97,6 +103,9 @@
           "solar_only": "Solar only",
           "grid_charge": "Grid charge"
         }
+      },
+      "comparison": {
+        "name": "Savings of the planner"
       }
     },
     "binary_sensor": {

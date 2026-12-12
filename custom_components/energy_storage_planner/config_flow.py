@@ -11,7 +11,8 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
-    CONF_CAPACITY, CONF_EFFICIENCY, CONF_FEED_IN, CONF_HISTORY_DAYS, CONF_HORIZON,
+    CONF_CAPACITY, CONF_EFFICIENCY, CONF_FEED_IN, CONF_GRID_POWER_ENTITY, CONF_HISTORY_DAYS, CONF_HORIZON,
+    CONF_PV_POWER_ENTITY, CONF_REFERENCE_PRICE,
     CONF_INTERVAL, CONF_LOAD_ENTITY, CONF_MAX_POWER, CONF_MIN_SAVING,
     CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SG_MIN_MINUTES,
     CONF_SG_SURPLUS_KW, CONF_SOC_ENTITY,
@@ -34,6 +35,14 @@ def _weather_fields(d: dict[str, Any]) -> dict:
             CONF_WEATHER_ENTITY,
             description={"suggested_value": d.get(CONF_WEATHER_ENTITY)},
         ): selector.EntitySelector(selector.EntitySelectorConfig(domain="weather")),
+        vol.Optional(
+            CONF_PV_POWER_ENTITY,
+            description={"suggested_value": d.get(CONF_PV_POWER_ENTITY)},
+        ): _ent(device_class="power"),
+        vol.Optional(
+            CONF_GRID_POWER_ENTITY,
+            description={"suggested_value": d.get(CONF_GRID_POWER_ENTITY)},
+        ): _ent(device_class="power"),
     }
 
 
@@ -68,6 +77,7 @@ def _schema(d: dict[str, Any], with_entities: bool = True) -> vol.Schema:
         vol.Required(CONF_HISTORY_DAYS, default=d.get(CONF_HISTORY_DAYS, DEFAULTS[CONF_HISTORY_DAYS])): _num(7, 365, 1, "d"),
         vol.Required(CONF_SG_MIN_MINUTES, default=d.get(CONF_SG_MIN_MINUTES, DEFAULTS[CONF_SG_MIN_MINUTES])): _num(0, 240, 15, "min"),
         vol.Required(CONF_SG_SURPLUS_KW, default=d.get(CONF_SG_SURPLUS_KW, DEFAULTS[CONF_SG_SURPLUS_KW])): _num(0, 20, 0.1, "kW"),
+        vol.Required(CONF_REFERENCE_PRICE, default=d.get(CONF_REFERENCE_PRICE, DEFAULTS[CONF_REFERENCE_PRICE])): _num(0, 100, 0.1, "ct/kWh"),
     })
 
 
@@ -93,7 +103,10 @@ class EnergyStoragePlannerOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             # A cleared field is missing in user_input; store that explicitly.
-            for key in (CONF_TEMPERATURE_ENTITY, CONF_WEATHER_ENTITY):
+            for key in (
+                CONF_TEMPERATURE_ENTITY, CONF_WEATHER_ENTITY,
+                CONF_PV_POWER_ENTITY, CONF_GRID_POWER_ENTITY,
+            ):
                 user_input.setdefault(key, None)
             return self.async_create_entry(data=user_input)
         current = {**self.config_entry.data, **self.config_entry.options}
