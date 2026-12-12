@@ -49,6 +49,7 @@ class Slot:
     price: float  # EUR per kWh bought from the grid
     pv_kwh: float  # solar generation
     load_kwh: float  # house consumption
+    hours: float = 1.0  # less than 1 for the hour that is already running
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,8 @@ class PlanSlot:
     pv_kwh: float
     load_kwh: float
     cost_eur: float  # negative = you earned money
+    solar_sold_kwh: float = 0.0  # solar power the battery did not take
+    hours: float = 1.0
 
 
 @dataclass

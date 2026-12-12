@@ -14,6 +14,7 @@ class HourResult(NamedTuple):
     soc_end_kwh: float  # battery content after the hour
     cost_eur: float  # money spent (negative = earned)
     grid_charge_kwh: float  # bought from the grid to charge the battery
+    solar_sold_kwh: float  # solar power sent to the grid
 
 
 def step_hour(
@@ -25,6 +26,8 @@ def step_hour(
 ) -> HourResult:
     """Play through one hour in the given mode."""
     efficiency = battery.one_way_efficiency
+    max_charge = battery.max_charge_kw * hour.hours  # kWh possible in this time
+    max_discharge = battery.max_discharge_kw * hour.hours
 
     # 1. Solar power feeds the house first. What is left over, or missing?
     solar_left_over = max(hour.pv_kwh - hour.load_kwh, 0.0)
@@ -32,7 +35,7 @@ def step_hour(
 
     # 2. Left-over solar goes into the battery, the rest is sold to the grid.
     space_in_battery = max((battery.capacity_kwh - soc_kwh) / efficiency, 0.0)
-    solar_into_battery = min(solar_left_over, space_in_battery, battery.max_charge_kw)
+    solar_into_battery = min(solar_left_over, space_in_battery, max_charge)
     solar_sold = solar_left_over - solar_into_battery
 
     # 3. Grid charge mode: also buy power for the battery, as far as it fits.
@@ -41,7 +44,7 @@ def step_hour(
         grid_into_battery = min(
             wanted_grid_charge_kwh,
             space_in_battery - solar_into_battery,
-            battery.max_charge_kw - solar_into_battery,
+            max_charge - solar_into_battery,
         )
         if grid_into_battery < TINY:
             grid_into_battery = 0.0
@@ -50,7 +53,7 @@ def step_hour(
     battery_to_house = 0.0
     if mode == NORMAL and house_still_needs > 0:
         available = max(soc_kwh - battery.reserve_kwh, 0.0) * efficiency
-        battery_to_house = min(house_still_needs, battery.max_discharge_kw, available)
+        battery_to_house = min(house_still_needs, max_discharge, available)
 
     # 5. New battery content. Losses happen on the way in and on the way out.
     soc_end = (
@@ -67,4 +70,4 @@ def step_hour(
         - solar_sold * battery.feed_in_tariff
         + grid_into_battery * battery.wear_cost_per_kwh
     )
-    return HourResult(soc_end, cost, grid_into_battery)
+    return HourResult(soc_end, cost, grid_into_battery, solar_sold)

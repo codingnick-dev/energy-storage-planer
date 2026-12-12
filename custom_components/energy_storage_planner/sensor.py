@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .coordinator import EnergyStoragePlannerConfigEntry, EnergyStoragePlannerCoordinator
 from .core.planner import CHARGE, MODE_NAMES, NORMAL, SOLAR_ONLY, Plan, PlanSlot
+from .core.sg_ready import reason_for
 
 _MODE_STATE = {NORMAL: "normal", SOLAR_ONLY: "solar_only", CHARGE: "grid_charge"}
 
@@ -32,11 +33,8 @@ def _current_slot(plan: Plan) -> tuple[PlanSlot | None, float]:
     """The plan entry for the running hour, and how many hours it covers."""
     now = dt_util.now()
     cur = next((x for x in plan.slots if x.start <= now < x.start + timedelta(hours=1)), None)
-    hours = 1.0
-    if cur is not None and cur is plan.slots[0]:
-        # The plan was calculated in the middle of this hour, so less time is left.
-        hours = 1 - datetime.fromisoformat(plan.extra["computed"]).minute / 60
-    return cur, hours
+    # Less than 1 if the plan was calculated in the middle of this hour.
+    return cur, 1.0 if cur is None else cur.hours
 
 
 def _charge_power_w(plan: Plan) -> int:
@@ -183,6 +181,7 @@ class PlanSensor(CoordinatorEntity[EnergyStoragePlannerCoordinator], SensorEntit
                         "price_ct": round(s.price * 100, 2),
                         "pv_kwh": round(s.pv_kwh, 2),
                         "load_kwh": round(s.load_kwh, 2),
+                        "sg_ready": reason_for(s, plan.extra["sg_surplus_kw"]) is not None,
                     }
                     for s in plan.slots
                 ],

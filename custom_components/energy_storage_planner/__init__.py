@@ -12,7 +12,7 @@ from homeassistant.helpers.event import async_track_time_change
 from .const import DOMAIN, SERVICE_RECALCULATE
 from .coordinator import EnergyStoragePlannerConfigEntry, EnergyStoragePlannerCoordinator
 
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "binary_sensor"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EnergyStoragePlannerConfigEntry) -> bool:
@@ -23,13 +23,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergyStoragePlannerConf
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_reload_on_options))
 
-    # The plan works in whole hours, so recalculate right when a new hour starts.
-    # Otherwise "current mode" could lag behind until the next regular update.
-    async def _on_new_hour(now) -> None:
+    # Recalculate on every full and half hour: the plan changes with the hour,
+    # and SG Ready should react to the battery within half an hour.
+    async def _on_half_hour(now) -> None:
         await coordinator.async_request_refresh()
 
     entry.async_on_unload(
-        async_track_time_change(hass, _on_new_hour, minute=0, second=10)
+        async_track_time_change(hass, _on_half_hour, minute=[0, 30], second=10)
     )
 
     if not hass.services.has_service(DOMAIN, SERVICE_RECALCULATE):

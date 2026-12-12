@@ -19,6 +19,8 @@ CONF_MIN_SAVING = "min_saving_eur"
 CONF_HORIZON = "horizon_hours"
 CONF_INTERVAL = "update_minutes"
 CONF_HISTORY_DAYS = "history_days"
+CONF_SG_MIN_MINUTES = "sg_min_minutes"
+CONF_SG_SURPLUS_KW = "sg_surplus_kw"
 
 DEFAULTS = {
     CONF_CAPACITY: 11.2,
@@ -29,8 +31,10 @@ DEFAULTS = {
     CONF_FEED_IN: 8.0,
     CONF_MIN_SAVING: 0.05,
     CONF_HORIZON: 36,
-    CONF_INTERVAL: 60,
+    CONF_INTERVAL: 30,
     CONF_HISTORY_DAYS: 56,
+    CONF_SG_MIN_MINUTES: 60,
+    CONF_SG_SURPLUS_KW: 1.0,
 }
 
 # The load profile is expensive (database query) and changes slowly.

@@ -116,20 +116,20 @@ def test_empty_horizon():
 def test_step_hour_energy_balance_basic():
     p = BatteryParams(round_trip_efficiency=1.0, wear_cost_per_kwh=0.0, feed_in_tariff=0.1)
     slot = Slot(T0, 0.3, pv_kwh=2.0, load_kwh=0.5)
-    soc, cost, _ = step_hour(p, slot, 5.0, NORMAL)
+    soc, cost, *_ = step_hour(p, slot, 5.0, NORMAL)
     assert soc == pytest.approx(6.5)  # 1.5 kWh surplus charged
     assert cost == pytest.approx(0.0)
     slot = Slot(T0, 0.3, pv_kwh=0.0, load_kwh=1.0)
-    soc, cost, _ = step_hour(p, slot, 5.0, NORMAL)
+    soc, cost, *_ = step_hour(p, slot, 5.0, NORMAL)
     assert soc == pytest.approx(4.0) and cost == pytest.approx(0.0)
-    soc, cost, _ = step_hour(p, slot, 5.0, SOLAR_ONLY)
+    soc, cost, *_ = step_hour(p, slot, 5.0, SOLAR_ONLY)
     assert soc == pytest.approx(5.0) and cost == pytest.approx(0.3)
 
 
 def test_surplus_is_exported_when_full():
     p = BatteryParams(wear_cost_per_kwh=0.0, feed_in_tariff=0.08)
     slot = Slot(T0, 0.3, pv_kwh=3.0, load_kwh=0.5)
-    soc, cost, _ = step_hour(p, slot, p.capacity_kwh, NORMAL)
+    soc, cost, *_ = step_hour(p, slot, p.capacity_kwh, NORMAL)
     assert soc == pytest.approx(p.capacity_kwh)
     assert cost == pytest.approx(-2.5 * 0.08)
 

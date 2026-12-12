@@ -23,7 +23,8 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_CAPACITY, CONF_EFFICIENCY, CONF_FEED_IN, CONF_HISTORY_DAYS, CONF_HORIZON,
     CONF_INTERVAL, CONF_LOAD_ENTITY, CONF_MAX_POWER, CONF_MIN_SAVING,
-    CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SOC_ENTITY,
+    CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SG_MIN_MINUTES,
+    CONF_SG_SURPLUS_KW, CONF_SOC_ENTITY,
     CONF_TEMPERATURE_ENTITY, CONF_WEAR, CONF_WEATHER_ENTITY, DEFAULTS, DOMAIN,
     PROFILE_REFRESH_HOURS,
 )
@@ -34,6 +35,7 @@ from .core.forecast import (
 )
 from .core.planner import BatteryParams, Plan, Slot, plan_battery
 from .core.profile import LoadProfile, build_load_profile
+from .core.sg_ready import SgReady, reason_for, switch
 
 _LOGGER = logging.getLogger(__name__)
 _HOUR = timedelta(hours=1)
@@ -80,6 +82,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         self._profile_built: datetime | None = None
         self.profile_info: dict[str, Any] = {}
         self._daily = DailyModel()
+        self._sg_ready = SgReady()
 
     # ------------------------------------------------------------------ #
     @property
@@ -133,7 +136,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         # The current hour is already partly over -> calculate pro rata.
         frac = 1 - now.minute / 60
         s0 = slots[0]
-        slots[0] = Slot(s0.start, s0.price, s0.pv_kwh * frac, s0.load_kwh * frac)
+        slots[0] = Slot(s0.start, s0.price, s0.pv_kwh * frac, s0.load_kwh * frac, hours=frac)
 
         plan = await self.hass.async_add_executor_job(
             lambda: plan_battery(slots, soc_kwh, p, tz=tz)
@@ -146,6 +149,21 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             temperature_points=[[round(t, 1), round(k, 1)] for t, k in self._daily.points],
             temperature_curve=[[round(t, 1), round(k, 1)] for t, k in self._daily.curve()],
             days={d.isoformat(): info for d, info in days.items()},
+        )
+
+        surplus_kw = float(c[CONF_SG_SURPLUS_KW])
+        self._sg_ready = switch(
+            self._sg_ready, reason_for(plan.slots[0], surplus_kw), now,
+            float(c[CONF_SG_MIN_MINUTES]),
+        )
+        since = self._sg_ready.since
+        plan.extra.update(
+            sg_surplus_kw=surplus_kw,
+            sg_ready={
+                "on": self._sg_ready.on,
+                "reason": self._sg_ready.reason,
+                "since": since.isoformat() if since else None,
+            },
         )
         return plan
 

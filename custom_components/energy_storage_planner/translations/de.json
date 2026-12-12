@@ -20,7 +20,9 @@
           "update_minutes": "Neu berechnen alle (Minuten)",
           "history_days": "Historie für das Verbrauchsprofil (Tage)",
           "temperature_entity": "Außentemperatur-Sensor (optional)",
-          "weather_entity": "Wettervorhersage (optional)"
+          "weather_entity": "Wettervorhersage (optional)",
+          "sg_min_minutes": "SG Ready: Mindestlaufzeit",
+          "sg_surplus_kw": "SG Ready: ab diesem Solarüberschuss"
         }
       }
     },
@@ -44,7 +46,9 @@
           "update_minutes": "Neu berechnen alle (Minuten)",
           "history_days": "Historie für das Verbrauchsprofil (Tage)",
           "temperature_entity": "Außentemperatur-Sensor (optional)",
-          "weather_entity": "Wettervorhersage (optional)"
+          "weather_entity": "Wettervorhersage (optional)",
+          "sg_min_minutes": "SG Ready: Mindestlaufzeit",
+          "sg_surplus_kw": "SG Ready: ab diesem Solarüberschuss"
         }
       }
     }
@@ -85,6 +89,11 @@
       },
       "explanation": {
         "name": "Erklärung"
+      }
+    },
+    "binary_sensor": {
+      "sg_ready": {
+        "name": "SG Ready"
       }
     }
   },

@@ -164,9 +164,10 @@ def _possible_choices(
         yield SOLAR_ONLY, 0.0
 
     # Grid charging: solar surplus goes in first, the grid may fill the rest.
-    solar = min(max(hour.pv_kwh - hour.load_kwh, 0.0), battery.max_charge_kw)
+    max_charge = battery.max_charge_kw * hour.hours
+    solar = min(max(hour.pv_kwh - hour.load_kwh, 0.0), max_charge)
     space_left = (battery.capacity_kwh - soc_kwh) / battery.one_way_efficiency - solar
-    most = min(space_left, battery.max_charge_kw - solar)
+    most = min(space_left, max_charge - solar)
     if most < 0.05:
         return
     amount = g_step
@@ -243,6 +244,8 @@ def _simulate(
                 pv_kwh=hour.pv_kwh,
                 load_kwh=hour.load_kwh,
                 cost_eur=outcome.cost_eur,
+                solar_sold_kwh=outcome.solar_sold_kwh,
+                hours=hour.hours,
             )
         )
         soc_kwh = outcome.soc_end_kwh

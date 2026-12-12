@@ -13,7 +13,8 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_CAPACITY, CONF_EFFICIENCY, CONF_FEED_IN, CONF_HISTORY_DAYS, CONF_HORIZON,
     CONF_INTERVAL, CONF_LOAD_ENTITY, CONF_MAX_POWER, CONF_MIN_SAVING,
-    CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SOC_ENTITY,
+    CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SG_MIN_MINUTES,
+    CONF_SG_SURPLUS_KW, CONF_SOC_ENTITY,
     CONF_TEMPERATURE_ENTITY, CONF_WEAR, CONF_WEATHER_ENTITY, DEFAULTS, DOMAIN,
 )
 
@@ -65,6 +66,8 @@ def _schema(d: dict[str, Any], with_entities: bool = True) -> vol.Schema:
         vol.Required(CONF_HORIZON, default=d.get(CONF_HORIZON, DEFAULTS[CONF_HORIZON])): _num(6, 48, 1, "h"),
         vol.Required(CONF_INTERVAL, default=d.get(CONF_INTERVAL, DEFAULTS[CONF_INTERVAL])): _num(5, 720, 5, "min"),
         vol.Required(CONF_HISTORY_DAYS, default=d.get(CONF_HISTORY_DAYS, DEFAULTS[CONF_HISTORY_DAYS])): _num(7, 365, 1, "d"),
+        vol.Required(CONF_SG_MIN_MINUTES, default=d.get(CONF_SG_MIN_MINUTES, DEFAULTS[CONF_SG_MIN_MINUTES])): _num(0, 240, 15, "min"),
+        vol.Required(CONF_SG_SURPLUS_KW, default=d.get(CONF_SG_SURPLUS_KW, DEFAULTS[CONF_SG_SURPLUS_KW])): _num(0, 20, 0.1, "kW"),
     })
 
 

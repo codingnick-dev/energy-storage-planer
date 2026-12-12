@@ -20,7 +20,9 @@
           "update_minutes": "Recalculate every (minutes)",
           "history_days": "History for the load profile (days)",
           "temperature_entity": "Outdoor temperature sensor (optional)",
-          "weather_entity": "Weather forecast (optional)"
+          "weather_entity": "Weather forecast (optional)",
+          "sg_min_minutes": "SG Ready minimum on time",
+          "sg_surplus_kw": "SG Ready from this solar surplus"
         }
       }
     },
@@ -44,7 +46,9 @@
           "update_minutes": "Recalculate every (minutes)",
           "history_days": "History for the load profile (days)",
           "temperature_entity": "Outdoor temperature sensor (optional)",
-          "weather_entity": "Weather forecast (optional)"
+          "weather_entity": "Weather forecast (optional)",
+          "sg_min_minutes": "SG Ready minimum on time",
+          "sg_surplus_kw": "SG Ready from this solar surplus"
         }
       }
     }
@@ -85,6 +89,11 @@
       },
       "explanation": {
         "name": "Explanation"
+      }
+    },
+    "binary_sensor": {
+      "sg_ready": {
+        "name": "SG Ready"
       }
     }
   },

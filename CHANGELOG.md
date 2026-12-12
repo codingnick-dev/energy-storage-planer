@@ -2,6 +2,11 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.9.0 – 2026-12-12
+- Neuer Binärsensor „SG Ready“: an beim Netzladen oder bei ungenutztem Solarüberschuss, mit einstellbarer Mindestlaufzeit. Es wird nichts geschaltet.
+- Neuberechnung zur vollen und zur halben Stunde.
+- Die laufende Stunde rechnet nur mit der Leistung, die in der Restzeit möglich ist.
+
 ## 0.8.0 – 2026-12-10
 - Temperaturschätzung schaut nur noch auf die Tage mit den ähnlichsten Temperaturen, statt eine Linie durch alle zu legen.
 - Die Punkte und die Kurve stehen für ein Dashboard-Diagramm in den Attributen der Erklärung.
