@@ -9,8 +9,9 @@ T0 = datetime(2026, 12, 12, tzinfo=timezone.utc)
 P = BatteryParams(round_trip_efficiency=1.0, wear_cost_per_kwh=0.0, feed_in_tariff=0.08)
 
 
-def hour(i, price, load, grid, mode="N", charge=0.0, pv=0.0, soc=0.0):
-    return MeasuredHour(T0 + timedelta(hours=i), price, load, pv, grid, mode, charge, soc)
+def hour(i, price, load, grid, mode="N", charge=0.0, pv=0.0, soc=0.0, shadow=None):
+    return MeasuredHour(T0 + timedelta(hours=i), price, load, pv, grid, mode, charge, soc,
+                        soc if shadow is None else shadow)
 
 
 def test_grid_charging_saves_the_price_difference():
@@ -28,7 +29,19 @@ def test_energy_left_in_the_battery_counts():
     assert day["saving_real"] == pytest.approx(0.0)  # paid 0.60 more, stored 0.60 worth
 
 
-def test_display_compares_with_a_fixed_price_and_includes_solar():
+def test_planner_uses_its_own_battery():
+    # The real battery is empty, the planner's shadow battery still holds 2 kWh.
+    day = evaluate_day([hour(0, 0.30, 2.0, 2.0, shadow=2.0)], 0.0, P, 0.38)
+    assert day["display_planner"] == pytest.approx(2 * 0.38)  # nothing bought
+    assert day["saving_planner"] == pytest.approx(0.0)  # used what was already stored
+
+
+def test_display_ignores_what_is_stored():
+    day = evaluate_day([hour(0, 0.30, 1.0, 3.0)], 2.0, P, 0.38)
+    assert day["display_real"] == pytest.approx(0.38 - 0.90)
+
+
+def test_display_compares_with_a_fixed_price():
     # 1 kWh from the grid at 30 ct, 2 kWh solar used directly.
     day = evaluate_day([hour(0, 0.30, 3.0, 1.0, pv=2.0)], 0.0, P, 0.38)
     assert day["display_real"] == pytest.approx(3 * 0.38 - 0.30)

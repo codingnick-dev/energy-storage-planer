@@ -39,7 +39,7 @@ DEFAULTS = {
     CONF_HISTORY_DAYS: 56,
     CONF_SG_MIN_MINUTES: 60,
     CONF_SG_SURPLUS_KW: 1.0,
-    CONF_REFERENCE_PRICE: 38.0,
+    CONF_REFERENCE_PRICE: 36.6,
 }
 
 # The load profile is expensive (database query) and changes slowly.

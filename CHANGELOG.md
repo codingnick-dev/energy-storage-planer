@@ -2,6 +2,10 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.9.1 – 2026-12-14
+- Ersparnis-Vergleich: Der Planer führt einen eigenen „Schattenakku“ und reagiert nicht mehr auf das, was der E3DC getan hat. Der Vergleich beginnt mit diesem Update neu.
+- Die E3DC-ähnliche Zahl ist jetzt „Hausverbrauch × fester Preis − Netzkosten“, voreingestellt 36,6 ct.
+
 ## 0.9.0 – 2026-12-12
 - Neuer Binärsensor „SG Ready“: an beim Netzladen oder bei ungenutztem Solarüberschuss, mit einstellbarer Mindestlaufzeit. Es wird nichts geschaltet.
 - Der erste Plan des Tages wird gespeichert („Modus laut Tagesplan“, „SG Ready laut Tagesplan“), zum Vergleich mit dem, was passiert ist.

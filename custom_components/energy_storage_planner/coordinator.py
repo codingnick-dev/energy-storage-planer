@@ -36,6 +36,7 @@ from .core.forecast import (
     hour_key, parse_wh_period,
 )
 from .core.planner import BatteryParams, Plan, Slot, plan_battery
+from .core.battery import step_hour
 from .core.profile import LoadProfile, build_load_profile
 from .core.sg_ready import SgReady, reason_for, switch
 from .core.day_plan import snapshot
@@ -176,7 +177,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             },
             day_plan=await self._keep_day_plan(plan, now, surplus_kw),
         )
-        await self._write_journal(base, plan.slots[0], soc_kwh)
+        await self._write_journal(base, slots, soc_kwh, p, tz)
         plan.extra["savings"] = await self._savings(base, p)
         return plan
 
@@ -192,16 +193,30 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         return self._day_plan
 
     # ------------------------------------------------------------------ #
-    async def _write_journal(self, hour: datetime, slot, soc_kwh: float) -> None:
-        """Note what the planner wants at the start of each hour."""
+    async def _write_journal(
+        self, hour: datetime, slots: list[Slot], soc_kwh: float, params: BatteryParams, tz
+    ) -> None:
+        """Note what the planner wants at the start of each hour.
+
+        For the savings comparison it plans with its own "shadow battery", as if
+        it had controlled the battery all along.
+        """
         if self._journal is None:
             self._journal = await self._journal_store.async_load() or {}
         key = hour.isoformat()
         if key in self._journal:
             return
+        previous = self._journal.get((hour - _HOUR).isoformat(), {})
+        shadow = previous.get("shadow_after", soc_kwh)  # after a gap: the real one
+
+        plan = await self.hass.async_add_executor_job(
+            lambda: plan_battery(slots, shadow, params, tz=tz)
+        )
+        now = plan.slots[0]
+        after = step_hour(params, slots[0], shadow, now.mode, now.grid_charge_kwh)
         self._journal[key] = {
-            "price": slot.price, "mode": slot.mode,
-            "charge": slot.grid_charge_kwh, "soc": soc_kwh,
+            "price": slots[0].price, "mode": now.mode, "charge": now.grid_charge_kwh,
+            "soc": soc_kwh, "shadow": shadow, "shadow_after": after.soc_end_kwh,
         }
         oldest = (hour - timedelta(days=SAVINGS_DAYS + 1)).isoformat()
         self._journal = {k: v for k, v in self._journal.items() if k >= oldest}
@@ -228,10 +243,12 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             hour = datetime.fromisoformat(key)
             if hour >= now_hour or not (hour in load and hour in pv and hour in grid):
                 continue  # not over yet, or nothing measured
+            if "shadow" not in entry:
+                continue  # noted before the shadow battery existed
             day = dt_util.as_local(hour).date()
             days.setdefault(day, []).append(MeasuredHour(
                 hour, entry["price"], load[hour], pv[hour], grid[hour],
-                entry["mode"], entry["charge"], entry["soc"],
+                entry["mode"], entry["charge"], entry["soc"], entry["shadow"],
             ))
             following = self._journal.get((hour + _HOUR).isoformat(), entry)
             soc_after[day] = following["soc"]
