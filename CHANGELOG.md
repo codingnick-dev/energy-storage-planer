@@ -2,6 +2,9 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.9.2 – 2026-12-15
+- Die E3DC-ähnliche Zahl zieht zusätzlich die Einspeisevergütung für den erzeugten Solarstrom ab („Hausverbrauch × fester Preis − Netzkosten − Solarstrom × Einspeisevergütung“). Das passt an fünf Tagen auf wenige Cent zur E3DC-App.
+
 ## 0.9.1 – 2026-12-14
 - Ersparnis-Vergleich: Der Planer führt einen eigenen „Schattenakku“ und reagiert nicht mehr auf das, was der E3DC getan hat. Der Vergleich beginnt mit diesem Update neu.
 - Die E3DC-ähnliche Zahl ist jetzt „Hausverbrauch × fester Preis − Netzkosten“, voreingestellt 38 ct.

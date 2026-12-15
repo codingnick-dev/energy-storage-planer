@@ -16,8 +16,10 @@ planner really controlled it. Without it, the planner would react to what the
 E3DC did with the real battery.
 
 "display" is how the E3DC portal appears to count its savings: the house
-consumption at a fixed price, minus what was bought. Energy left in the battery
-does not count there, so a day with a lot of charging can be negative.
+consumption at a fixed price, minus what was bought, minus the feed-in payment
+that the solar power could have earned instead (checked against five days of
+the portal's numbers). Energy left in the battery does not count there, so a
+day with a lot of charging can be negative.
 """
 
 from __future__ import annotations
@@ -67,6 +69,7 @@ def evaluate_day(
 ) -> dict[str, float]:
     soc_start = hours[0].soc_kwh
     load_total = sum(h.load_kwh for h in hours)
+    pv_total = sum(h.pv_kwh for h in hours)
     mean_price = sum(h.price for h in hours) / len(hours)
 
     def bill(flows, soc_end, soc_start=soc_start):
@@ -77,7 +80,7 @@ def evaluate_day(
 
     def display(flows):
         paid = sum(b * h.price for h, (b, _) in zip(hours, flows))
-        return load_total * reference_price - paid
+        return load_total * reference_price - paid - pv_total * battery.feed_in_tariff
 
     none = [(max(h.load_kwh - h.pv_kwh, 0.0), max(h.pv_kwh - h.load_kwh, 0.0)) for h in hours]
     scenarios = {
