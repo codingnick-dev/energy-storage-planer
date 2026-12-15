@@ -35,7 +35,7 @@ def step_hour(
     house_still_needs = max(hour.load_kwh - hour.pv_kwh, 0.0)
 
     # 2. Left-over solar goes into the battery, the rest is sold to the grid.
-    space_in_battery = max((battery.capacity_kwh - soc_kwh) / efficiency, 0.0)
+    space_in_battery = max((battery.ceiling_kwh - soc_kwh) / efficiency, 0.0)
     solar_into_battery = min(solar_left_over, space_in_battery, max_charge)
     solar_sold = solar_left_over - solar_into_battery
 

@@ -17,6 +17,7 @@ CONF_CAPACITY = "capacity_kwh"
 CONF_MAX_POWER = "max_power_kw"
 CONF_EFFICIENCY = "round_trip_efficiency_pct"
 CONF_RESERVE = "reserve_pct"
+CONF_MAX_SOC = "max_soc_pct"
 CONF_WEAR = "wear_cost_ct"
 CONF_FEED_IN = "feed_in_ct"
 CONF_MIN_SAVING = "min_saving_eur"
@@ -31,6 +32,7 @@ DEFAULTS = {
     CONF_MAX_POWER: 6.0,
     CONF_EFFICIENCY: 90,
     CONF_RESERVE: 10,
+    CONF_MAX_SOC: 100,
     CONF_WEAR: 2.0,
     CONF_FEED_IN: 8.0,
     CONF_MIN_SAVING: 0.05,

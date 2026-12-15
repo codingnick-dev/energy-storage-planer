@@ -24,7 +24,8 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_CAPACITY, CONF_EFFICIENCY, CONF_FEED_IN, CONF_HISTORY_DAYS, CONF_HORIZON,
     CONF_INTERVAL, CONF_LOAD_ENTITY, CONF_MAX_POWER, CONF_MIN_SAVING,
-    CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE, CONF_SG_MIN_MINUTES,
+    CONF_MAX_SOC, CONF_PV_TODAY_ENTITY, CONF_PV_TOMORROW_ENTITY, CONF_RESERVE,
+    CONF_SG_MIN_MINUTES,
     CONF_SG_SURPLUS_KW, CONF_SOC_ENTITY, CONF_GRID_POWER_ENTITY, CONF_PV_POWER_ENTITY,
     CONF_REFERENCE_PRICE, SAVINGS_DAYS,
     CONF_TEMPERATURE_ENTITY, CONF_WEAR, CONF_WEATHER_ENTITY, DEFAULTS, DOMAIN,
@@ -107,6 +108,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             max_discharge_kw=float(c[CONF_MAX_POWER]),
             round_trip_efficiency=float(c[CONF_EFFICIENCY]) / 100,
             reserve_kwh=float(c[CONF_CAPACITY]) * float(c[CONF_RESERVE]) / 100,
+            max_soc_kwh=float(c[CONF_CAPACITY]) * float(c[CONF_MAX_SOC]) / 100,
             wear_cost_per_kwh=float(c[CONF_WEAR]) / 100,
             feed_in_tariff=float(c[CONF_FEED_IN]) / 100,
             min_saving_eur=float(c[CONF_MIN_SAVING]),

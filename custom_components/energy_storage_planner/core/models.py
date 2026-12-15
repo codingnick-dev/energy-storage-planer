@@ -29,12 +29,22 @@ class BatteryParams:
     round_trip_efficiency: float = 0.90
     #: This much always stays in the battery (e.g. for power cuts)
     reserve_kwh: float = 0.0
+    #: The battery is never charged above this (kWh). None = up to the capacity.
+    #: A full battery ages faster, so you may want to stop at 90 or 95 %.
+    max_soc_kwh: float | None = None
     #: Battery wear, counted for every kWh charged from the grid (EUR)
     wear_cost_per_kwh: float = 0.02
     #: What you get for every kWh of solar power sent to the grid (EUR)
     feed_in_tariff: float = 0.08
     #: Plans that gain less than this are not worth it (EUR)
     min_saving_eur: float = 0.05
+
+    @property
+    def ceiling_kwh(self) -> float:
+        """Up to here the battery is charged."""
+        if self.max_soc_kwh is None:
+            return self.capacity_kwh
+        return min(self.max_soc_kwh, self.capacity_kwh)
 
     @property
     def one_way_efficiency(self) -> float:

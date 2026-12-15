@@ -15,7 +15,7 @@ Berechnet für die nächsten Stunden (bis ca. 36 h) einen **Lade- und Halteplan*
    - **Ladestand-Sensor (%)**: z. B. `sensor.lager_s10x_state_of_charge`
    - **Hausverbrauch**: ein Sensor mit Leistung (W/kW) **oder** Energiezähler (kWh), der den Gesamtverbrauch des Hauses abbildet. Er braucht eine `state_class` (sonst gibt es keine Langzeitstatistik). Leistungssensoren funktionieren ohne weitere Hilfssensoren, weil HA stündliche Mittelwerte speichert.
    - **PV-Prognose heute / morgen** (kWh): die Open-Meteo-Prognosesensoren. Liefert der Sensor das Attribut `wh_period`, werden echte Stundenwerte benutzt, sonst wird die Tagessumme als Sonnenglocke verteilt.
-   - Speicherdaten (Standard: 11,2 kWh, 6 kW, 90 % Wirkungsgrad, 10 % Reserve), Verschleiß 2 ct/kWh, Einspeisevergütung 8 ct/kWh (**bitte auf deinen Tarif ändern**), Mindestersparnis 0,05 EUR.
+   - Speicherdaten (Standard: 11,2 kWh, 6 kW, 90 % Wirkungsgrad, 10 % Reserve, 100 % maximale Ladung), Verschleiß 2 ct/kWh, Einspeisevergütung 8 ct/kWh (**bitte auf deinen Tarif ändern**), Mindestersparnis 0,05 EUR.
 
 Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Aktion `tibber.get_prices`, auch bei 15-Minuten-Preisen).
 
@@ -39,7 +39,7 @@ Aktion `energy_storage_planner.recalculate` rechnet sofort neu und liefert Modus
 
 ## Wie der Planer entscheidet
 
-Für jede Stunde wählt er zwischen **Normal** (Speicher deckt Hausverbrauch, nimmt PV-Überschuss auf), **Nur Solarladen** (Solarüberschuss darf den Speicher füllen, er wird aber nicht entladen, das Haus nimmt Netzstrom, sinnvoll wenn der Strom jetzt billig und später teuer ist) und **Netzladen**. Per dynamischer Programmierung wird die Kombination mit den **geringsten Gesamtkosten** gesucht (Netzbezug − Einspeiseerlös + Verschleiß, mit Wirkungsgrad, Reserve und Leistungsgrenze). Das ist das globale Optimum, keine Kette von Wenn-Dann-Regeln. Ein Plan wird nur aktiv, wenn er mindestens die **Mindestersparnis** bringt, sonst steht dort „Normalbetrieb“ samt Begründung.
+Für jede halbe Stunde wählt er zwischen **Normal** (Speicher deckt Hausverbrauch, nimmt PV-Überschuss auf), **Nur Solarladen** (Solarüberschuss darf den Speicher füllen, er wird aber nicht entladen, das Haus nimmt Netzstrom, sinnvoll wenn der Strom jetzt billig und später teuer ist) und **Netzladen**. Per dynamischer Programmierung wird die Kombination mit den **geringsten Gesamtkosten** gesucht (Netzbezug − Einspeiseerlös + Verschleiß, mit Wirkungsgrad, Reserve, maximaler Ladung und Leistungsgrenze). Das ist das globale Optimum, keine Kette von Wenn-Dann-Regeln. Ein Plan wird nur aktiv, wenn er mindestens die **Mindestersparnis** bringt, sonst steht dort „Normalbetrieb“ samt Begründung.
 
 ### Ein Beispiel
 

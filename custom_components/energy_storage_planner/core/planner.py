@@ -166,7 +166,7 @@ def _possible_choices(
     # Grid charging: solar surplus goes in first, the grid may fill the rest.
     max_charge = battery.max_charge_kw * hour.hours
     solar = min(max(hour.pv_kwh - hour.load_kwh, 0.0), max_charge)
-    space_left = (battery.capacity_kwh - soc_kwh) / battery.one_way_efficiency - solar
+    space_left = (battery.ceiling_kwh - soc_kwh) / battery.one_way_efficiency - solar
     most = min(space_left, max_charge - solar)
     if most < 0.05:
         return

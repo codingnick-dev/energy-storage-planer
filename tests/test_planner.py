@@ -171,3 +171,12 @@ def test_without_reserve_an_empty_battery_stays_normal():
     p = BatteryParams(reserve_kwh=0, min_saving_eur=100)
     plan = plan_battery(make([0.40, 0.39, 0.38]), 0.0, p)
     assert plan.mode_string == "NNN"
+
+
+def test_battery_is_not_charged_above_the_maximum():
+    # A sunny stretch that would fill the battery. With a limit at 80 % it stops there.
+    slots = [Slot(T0 + timedelta(hours=i), 0.30, 3.0, 0.5) for i in range(6)]
+    free = plan_battery(slots, 0.0, BatteryParams(reserve_kwh=0.0))
+    capped = plan_battery(slots, 0.0, BatteryParams(reserve_kwh=0.0, max_soc_kwh=0.8 * 11.2))
+    assert max(s.soc_end_kwh for s in free.slots) == pytest.approx(11.2)
+    assert max(s.soc_end_kwh for s in capped.slots) == pytest.approx(0.8 * 11.2)
