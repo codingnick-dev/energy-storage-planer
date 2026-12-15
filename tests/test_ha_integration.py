@@ -73,12 +73,12 @@ async def test_setup_and_sensors(recorder_mock, hass: HomeAssistant, enable_cust
         mode = state_of("mode")
         assert mode.state in ("normal", "solar_only", "grid_charge")
         assert len(mode.attributes["hours"]) >= 12
-        for k in ("mode_code", "grid_charge_kwh_this_hour", "target_soc_end_of_hour_pct",
+        for k in ("mode_code", "grid_charge_kwh_this_slot", "target_soc_end_of_slot_pct",
                   "next_mode", "next_change", "plan_active"):
             assert k in mode.attributes, k
         assert mode.attributes["plan_active"] is True
         assert mode.attributes["next_mode"] == "grid_charge"
-        assert len(state_of("plan_tomorrow").state) == 24
+        assert len(state_of("plan_tomorrow").state) == 48
         # The battery starts below its reserve, so the text begins with "Solar only".
         assert "Grid charge" in state_of("explanation").state
         for key in ("plan_today", "grid_charge", "charge_power", "expected_load", "expected_pv"):

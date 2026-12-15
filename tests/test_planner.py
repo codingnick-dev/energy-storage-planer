@@ -101,10 +101,10 @@ def test_efficiency_matters():
 def test_day_string_and_mode_at():
     plan = plan_battery(make(night_dip(), load=0.5), soc_kwh=0.0)
     s = plan.day_string(date(2026, 12, 9))
-    assert len(s) == 24
-    assert s[:20] == "-" * 20 and s[20:] == "NNNN"  # 20:00..23:00 on 9 Dec
+    assert len(s) == 48  # one character per half hour, an hourly slot fills two
+    assert s[:40] == "-" * 40 and s[40:] == "N" * 8  # 20:00..23:00 on 9 Dec
     s2 = plan.day_string(date(2026, 12, 10))
-    assert len(s2) == 24 and s2[4] == CHARGE or s2[5] == CHARGE
+    assert len(s2) == 48 and CHARGE in s2[8:12]  # charging at 04:00 or 05:00
     assert plan.mode_at(T0 + timedelta(hours=8, minutes=30)) == plan.slots[8].mode
 
 

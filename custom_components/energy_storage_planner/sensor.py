@@ -37,10 +37,10 @@ def _day_plan_mode(plan: Plan) -> str | None:
 
 
 def _current_slot(plan: Plan) -> tuple[PlanSlot | None, float]:
-    """The plan entry for the running hour, and how many hours it covers."""
+    """The plan entry for the running half hour, and how many hours it covers."""
     now = dt_util.now()
-    cur = next((x for x in plan.slots if x.start <= now < x.start + timedelta(hours=1)), None)
-    # Less than 1 if the plan was calculated in the middle of this hour.
+    cur = next((x for x in plan.slots if x.start <= now < x.start + plan.slot_length), None)
+    # Less than a full slot if the plan was calculated in the middle of it.
     return cur, 1.0 if cur is None else cur.hours
 
 
@@ -178,8 +178,7 @@ class PlanSensor(CoordinatorEntity[EnergyStoragePlannerCoordinator], SensorEntit
             return plan.extra["savings"]
         if key == "mode":
             tz = dt_util.get_default_time_zone()
-            now = dt_util.now()
-            cur = next((x for x in plan.slots if x.start <= now < x.start + timedelta(hours=1)), None)
+            cur, _ = _current_slot(plan)
             cap = self.coordinator.params.capacity_kwh
             nxt = None
             if cur is not None:
@@ -187,8 +186,8 @@ class PlanSensor(CoordinatorEntity[EnergyStoragePlannerCoordinator], SensorEntit
             return {
                 "mode_code": cur.mode if cur else NORMAL,
                 # For later control logic (NOT executed here):
-                "grid_charge_kwh_this_hour": round(cur.grid_charge_kwh, 2) if cur else 0.0,
-                "target_soc_end_of_hour_pct": round(cur.soc_end_kwh / cap * 100, 1) if cur else None,
+                "grid_charge_kwh_this_slot": round(cur.grid_charge_kwh, 2) if cur else 0.0,
+                "target_soc_end_of_slot_pct": round(cur.soc_end_kwh / cap * 100, 1) if cur else None,
                 "next_mode": _MODE_STATE[nxt.mode] if nxt else None,
                 "next_change": nxt.start.astimezone(tz).isoformat() if nxt else None,
                 "plan_active": plan.active,

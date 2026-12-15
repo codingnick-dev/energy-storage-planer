@@ -23,7 +23,7 @@ Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Akt
 
 | Sensor | Inhalt |
 |---|---|
-| Aktueller Modus | `normal` / `solar_only` / `grid_charge`; Das ist der Sensor für eine spätere Steuerlogik. Attribute: `mode_code` (N/S/C), `grid_charge_kwh_this_hour`, `target_soc_end_of_hour_pct`, `next_mode`, `next_change`, `plan_active` und `hours` mit dem ganzen Plan (Preis, PV, Verbrauch, Ladestand je Stunde) |
+| Aktueller Modus | `normal` / `solar_only` / `grid_charge`; Das ist der Sensor für eine spätere Steuerlogik. Attribute: `mode_code` (N/S/C), `grid_charge_kwh_this_slot`, `target_soc_end_of_slot_pct`, `next_mode`, `next_change`, `plan_active` und `hours` mit dem ganzen Plan (Preis, PV, Verbrauch, Ladestand je halbe Stunde) |
 | Plan heute / Plan morgen | 24 Zeichen, eines je Stunde: `N` Normal, `S` Solar only (Nur Solarladen), `C` Grid charge (Netzladen), `-` nicht im Plan |
 | Erwartete Ersparnis | EUR gegenüber „immer Normalbetrieb“ |
 | Erwarteter Verbrauch / Erwartete Solarleistung | Watt, mit denen der Planer für die laufende Stunde rechnet (zum Vergleich mit den echten Werten) |
@@ -82,6 +82,7 @@ Einmalig installieren: [`uv`](https://docs.astral.sh/uv/) (Windows: `winget inst
 npm run test        :: alle Tests inkl. Integrationstest in echtem Home Assistant (erster Lauf lädt viel)
 npm run test:core   :: nur die schnellen Planer-Tests
 npm run simulate -- --soc 20 --wear 5   :: Planer mit Beispieldaten ansehen
+npm run backtest    :: Planer auf echten Tagen laufen lassen (Vorher-Nachher-Vergleich, siehe unten)
 npm run package     :: baut dist/energy_storage_planner.zip
 ```
 
@@ -92,6 +93,10 @@ Der Planer (`custom_components/energy_storage_planner/core/`) enthält keinen Ho
 - Per Git: Repo auf dem Server klonen, `custom_components/energy_storage_planner` in das HA-Config-Verzeichnis verlinken, später `git pull` und HA neu starten.
 - Per HACS: Repo als „Benutzerdefiniertes Repository“ eintragen (öffentliches GitHub-Repo nötig).
 - Per ZIP: `npm run package`, Ordner in `custom_components` überschreiben, HA neu starten.
+
+## Vorher-Nachher-Vergleich (Backtest)
+
+`npm run backtest` lässt den Planer mit echten, bereits gelebten Tagen (`tools/data/backtest_days.txt`: Preis, Verbrauch und PV je halbe Stunde) noch einmal laufen, mit Akku, und zählt die Kosten. Der Planer kennt die kommenden Werte dabei genau, es wird also die Logik gemessen, nicht die Prognose. Um eine Änderung zu bewerten: den alten Stand mit `git worktree add ../planner-alt <Commit>` auschecken und dort `npm run backtest -- --core ../planner-alt/custom_components/energy_storage_planner` laufen lassen, dann den neuen Stand. Wichtig ist die Zeile „Ersparnis gegenüber standard“.
 
 ## Erweitern
 

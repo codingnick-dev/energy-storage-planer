@@ -34,3 +34,19 @@ def test_same_decisions_as_before(pv, load, soc, expected):
     assert modes == expected[0]
     assert grid_charge == pytest.approx(expected[1], abs=0.01)
     assert saving == pytest.approx(expected[2], abs=0.001)
+
+
+@pytest.mark.parametrize("pv, load, soc", [(WINTER_PV, 1.6, 0.0), (SUMMER_PV, 0.6, 2.0)])
+def test_half_hour_slots_are_at_least_as_good(pv, load, soc):
+    """The same day cut into half hours may decide finer, but never worse."""
+    hourly = plan_battery(
+        [Slot(T0 + timedelta(hours=i), PRICES[i] / 100, pv[i], load) for i in range(24)],
+        soc, BatteryParams(reserve_kwh=0.0), g_step=0.25,
+    )
+    halves = plan_battery(
+        [Slot(T0 + timedelta(minutes=30 * i), PRICES[i // 2] / 100, pv[i // 2] / 2, load / 2, 0.5)
+         for i in range(48)],
+        soc, BatteryParams(reserve_kwh=0.0), g_step=0.25,
+    )
+    assert halves.saving_eur >= hourly.saving_eur - 0.02
+    assert halves.saving_eur == pytest.approx(hourly.saving_eur, abs=0.25)  # no big surprise

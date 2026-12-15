@@ -36,7 +36,7 @@ from datetime import tzinfo
 from typing import Callable, Iterator, Sequence
 
 from .battery import TINY, step_hour
-from .explanation import explain
+from .explanation import describe_plan, explain
 from .models import (
     CHARGE, MODE_NAMES, NORMAL, SOLAR_ONLY, BatteryParams, Plan, PlanSlot, Slot, build_slots,
 )
@@ -113,7 +113,7 @@ def plan_battery(
     elif saving < battery.min_saving_eur:
         plan.active = False
         plan.reason = "saving_too_small"
-        plan.extra.update(rejected_saving_eur=saving, rejected_mode_string=plan.mode_string)
+        plan.extra.update(rejected_saving_eur=saving, rejected_plan=describe_plan(planned, tz))
         plan.slots = normal
         plan.plan_cost_eur = normal_cost
         plan.saving_eur = 0.0

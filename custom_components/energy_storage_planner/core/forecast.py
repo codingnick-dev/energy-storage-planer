@@ -23,6 +23,27 @@ def aggregate_hourly_mean(points: Iterable[tuple[datetime, float]]) -> dict[int,
     return {k: sum(v) / len(v) for k, v in acc.items()}
 
 
+def slot_key(dt: datetime) -> int:
+    """Half hours since 1970 (UTC). Even numbers are the full hours."""
+    return int(dt.timestamp() // 1800)
+
+
+def aggregate_half_hourly_mean(points: Iterable[tuple[datetime, float]]) -> dict[int, float]:
+    """Average values of any resolution per half hour (key = slot_key).
+
+    If prices come per hour only, the second half hour gets the price of the first.
+    """
+    acc: dict[int, list[float]] = defaultdict(list)
+    for dt, v in points:
+        if v is not None:
+            acc[slot_key(dt)].append(float(v))
+    out = {k: sum(v) / len(v) for k, v in acc.items()}
+    for k in list(out):
+        if k % 2 == 0 and k + 1 not in out:
+            out[k + 1] = out[k]
+    return out
+
+
 def aggregate_hourly_sum(points: Iterable[tuple[datetime, float]]) -> dict[int, float]:
     """Sum energy values per hour (e.g. PV in Wh per 15 minutes)."""
     acc: dict[int, float] = defaultdict(float)

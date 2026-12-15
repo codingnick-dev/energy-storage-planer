@@ -68,3 +68,15 @@ def test_bell_distribution_sums_to_total_and_is_symmetric():
 def test_summer_day_longer_than_winter():
     assert day_length_hours(50.5, 172) > 15 > 9 > day_length_hours(50.5, 355)
     assert sum(bell_weights(12.5, 0)) == 0
+
+
+def test_half_hourly_prices_and_hourly_fallback():
+    from core.forecast import aggregate_half_hourly_mean, slot_key
+
+    t = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    quarters = [(t + timedelta(minutes=15 * i), p) for i, p in enumerate([0.30, 0.32, 0.40, 0.44])]
+    out = aggregate_half_hourly_mean(quarters)
+    assert out[slot_key(t)] == pytest.approx(0.31)
+    assert out[slot_key(t) + 1] == pytest.approx(0.42)
+    hourly = aggregate_half_hourly_mean([(t, 0.5)])  # hourly prices: both halves get it
+    assert hourly[slot_key(t)] == hourly[slot_key(t) + 1] == 0.5

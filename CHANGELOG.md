@@ -2,6 +2,12 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.10.0 – 2026-12-15
+- Der Planer entscheidet jetzt für jede halbe Stunde statt für jede Stunde. Preise werden aus den Viertelstundenpreisen je halbe Stunde gemittelt, Solar und Verbrauch werden gleichmäßig auf die zwei Hälften verteilt. Die Plan-Sensoren zeigen 48 Zeichen pro Tag; die Attribute `grid_charge_kwh_this_hour` und `target_soc_end_of_hour_pct` heißen jetzt `..._this_slot` und `..._end_of_slot_pct`.
+- Das Journal für den Ersparnis-Vergleich arbeitet in halben Stunden. Alte Stundeneinträge zählen weiter.
+- Wenn der beste Plan unter der Mindestersparnis liegt, steht jetzt in Worten, wie er aussehen würde. Der Satz des Planers steht auch im Dashboard.
+- Neuer Vorher-Nachher-Vergleich auf echten Tagen: `npm run backtest`.
+
 ## 0.9.2 – 2026-12-15
 - Die E3DC-ähnliche Zahl zieht zusätzlich die Einspeisevergütung für den erzeugten Solarstrom ab („Hausverbrauch × fester Preis − Netzkosten − Solarstrom × Einspeisevergütung“). Das passt an fünf Tagen auf wenige Cent zur E3DC-App.
 

@@ -15,6 +15,7 @@ CHARGE = "C"  # additionally charges from the grid
 MODE_NAMES = {NORMAL: "Normal", SOLAR_ONLY: "Solar only", CHARGE: "Grid charge"}
 
 ONE_HOUR = timedelta(hours=1)
+HALF_HOUR = timedelta(minutes=30)  # the length of one planning slot in Home Assistant
 
 
 @dataclass(frozen=True)
@@ -43,13 +44,13 @@ class BatteryParams:
 
 @dataclass(frozen=True)
 class Slot:
-    """What we expect for one hour."""
+    """What we expect for one slot (one hour, or half an hour in Home Assistant)."""
 
     start: datetime
     price: float  # EUR per kWh bought from the grid
     pv_kwh: float  # solar generation
     load_kwh: float  # house consumption
-    hours: float = 1.0  # less than 1 for the hour that is already running
+    hours: float = 1.0  # length of the slot, shorter for the one that is already running
 
 
 @dataclass(frozen=True)
@@ -84,8 +85,15 @@ class Plan:
     extra: dict = field(default_factory=dict)
 
     @property
+    def slot_length(self) -> timedelta:
+        """How long one entry of the plan lasts (the first one may be shorter)."""
+        if len(self.slots) > 1:
+            return self.slots[1].start - self.slots[0].start
+        return ONE_HOUR
+
+    @property
     def mode_string(self) -> str:
-        """One letter per hour, e.g. 'NNHHCCNN'."""
+        """One letter per slot, e.g. 'NNSSCCNN'."""
         return "".join(s.mode for s in self.slots)
 
     @property
@@ -93,19 +101,22 @@ class Plan:
         return sum(s.grid_charge_kwh for s in self.slots)
 
     def mode_at(self, when: datetime) -> str:
-        """Mode of the hour containing ``when`` (normal if unknown)."""
+        """Mode of the slot containing ``when`` (normal if unknown)."""
         for s in self.slots:
-            if s.start <= when < s.start + ONE_HOUR:
+            if s.start <= when < s.start + self.slot_length:
                 return s.mode
         return NORMAL
 
     def day_string(self, day: date, tz: tzinfo | None = None) -> str:
-        """24 characters for one calendar day ('-' = not part of the plan)."""
-        chars = ["-"] * 24
+        """48 characters (one per half hour) for one day ('-' = not part of the plan)."""
+        chars = ["-"] * 48
+        cells = max(1, round(self.slot_length / HALF_HOUR))  # an hourly slot covers two
         for s in self.slots:
             local = s.start.astimezone(tz) if tz else s.start
             if local.date() == day:
-                chars[local.hour] = s.mode
+                first = local.hour * 2 + local.minute // 30
+                for cell in range(first, min(first + cells, 48)):
+                    chars[cell] = s.mode
         return "".join(chars)
 
 

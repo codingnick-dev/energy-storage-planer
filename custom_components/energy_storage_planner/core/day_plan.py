@@ -25,6 +25,7 @@ def snapshot(plan: Plan, now: datetime, surplus_kw: float) -> dict:
                 "grid_charge_kwh": round(s.grid_charge_kwh, 2),
                 "soc_end_kwh": round(s.soc_end_kwh, 2),
                 "sg_ready": reason_for(s, surplus_kw) is not None,
+                "minutes": round(plan.slot_length.total_seconds() / 60),
             }
             for s in plan.slots
             if s.start.date() == today
@@ -33,9 +34,9 @@ def snapshot(plan: Plan, now: datetime, surplus_kw: float) -> dict:
 
 
 def hour_of(day_plan: dict, now: datetime) -> dict | None:
-    """What the day plan said for the running hour."""
+    """What the day plan said for the running slot (older plans have hourly slots)."""
     for hour in day_plan["hours"]:
         passed = (now - datetime.fromisoformat(hour["start"])).total_seconds()
-        if 0 <= passed < 3600:
+        if 0 <= passed < hour.get("minutes", 60) * 60:
             return hour
     return None

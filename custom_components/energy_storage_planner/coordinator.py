@@ -32,8 +32,8 @@ from .const import (
 )
 from .core.daily import DailyModel, build_daily_model, daily_values, scale_factor
 from .core.forecast import (
-    aggregate_hourly_mean, aggregate_hourly_sum, day_length_hours, distribute_daily,
-    hour_key, parse_wh_period,
+    aggregate_half_hourly_mean, aggregate_hourly_sum, day_length_hours, distribute_daily,
+    hour_key, parse_wh_period, slot_key,
 )
 from .core.planner import BatteryParams, Plan, Slot, plan_battery
 from .core.battery import step_hour
@@ -44,6 +44,8 @@ from .core.savings import MeasuredHour, add_up, evaluate_day
 
 _LOGGER = logging.getLogger(__name__)
 _HOUR = timedelta(hours=1)
+_SLOT = timedelta(minutes=30)  # the planner decides for every half hour
+SOC_STEP = 0.025  # kWh; with half-hour slots the battery needs a finer grid (see tools/backtest.py)
 
 type EnergyStoragePlannerConfigEntry = ConfigEntry["EnergyStoragePlannerCoordinator"]
 
@@ -116,7 +118,8 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         p = self.params
         tz = dt_util.get_default_time_zone()
         now = dt_util.now()
-        base = now.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        utc_now = now.astimezone(timezone.utc)
+        base = utc_now.replace(minute=utc_now.minute // 30 * 30, second=0, microsecond=0)
 
         soc_pct = _num(self.hass.states.get(c[CONF_SOC_ENTITY]), "State-of-charge sensor")
         soc_kwh = p.capacity_kwh * min(max(soc_pct, 0.0), 100.0) / 100
@@ -127,30 +130,34 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         temperatures = await self._forecast_temperatures()
         days: dict[date, dict[str, Any]] = {}
 
-        slots: list[Slot] = []
-        for i in range(int(c[CONF_HORIZON])):
-            start = base + i * _HOUR
-            k = hour_key(start)
-            if k not in prices:
+        # Half-hour slots. Prices have their own value per slot, solar power and
+        # consumption are known per hour and are split evenly.
+        full_slots: list[Slot] = []
+        for i in range(int(c[CONF_HORIZON]) * 2):
+            start = base + i * _SLOT
+            if slot_key(start) not in prices:
                 break  # no prices known beyond this point
             local = start.astimezone(tz)
             day = local.date()
             if day not in days:
                 days[day] = self._estimate_day(profile, day, temperatures.get(day))
-            slots.append(
-                Slot(start=local, price=prices[k], pv_kwh=pv.get(k, 0.0),
-                     load_kwh=profile.expected(local) * days[day]["factor"])
-            )
-        if len(slots) < 2:
+            full_slots.append(Slot(
+                start=local, price=prices[slot_key(start)],
+                pv_kwh=pv.get(hour_key(start), 0.0) / 2,
+                load_kwh=profile.expected(local) * days[day]["factor"] / 2,
+                hours=0.5,
+            ))
+        if len(full_slots) < 4:
             raise UpdateFailed("Too few prices available (Tibber prices missing)")
 
-        # The current hour is already partly over -> calculate pro rata.
-        frac = 1 - now.minute / 60
-        s0 = slots[0]
-        slots[0] = Slot(s0.start, s0.price, s0.pv_kwh * frac, s0.load_kwh * frac, hours=frac)
+        # The current slot is already partly over -> calculate pro rata.
+        frac = 1 - (utc_now - base) / _SLOT
+        s0 = full_slots[0]
+        slots = [Slot(s0.start, s0.price, s0.pv_kwh * frac, s0.load_kwh * frac, 0.5 * frac),
+                 *full_slots[1:]]
 
         plan = await self.hass.async_add_executor_job(
-            lambda: plan_battery(slots, soc_kwh, p, tz=tz)
+            lambda: plan_battery(slots, soc_kwh, p, soc_step=SOC_STEP, g_step=0.25, tz=tz)
         )
         plan.extra.update(
             soc_kwh=soc_kwh, soc_pct=soc_pct, computed=now.isoformat(),
@@ -177,7 +184,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
             },
             day_plan=await self._keep_day_plan(plan, now, surplus_kw),
         )
-        await self._write_journal(base, slots, soc_kwh, p, tz)
+        await self._write_journal(base, full_slots, soc_kwh, p, tz)
         plan.extra["savings"] = await self._savings(base, p)
         return plan
 
@@ -196,27 +203,33 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
     async def _write_journal(
         self, hour: datetime, slots: list[Slot], soc_kwh: float, params: BatteryParams, tz
     ) -> None:
-        """Note what the planner wants at the start of each hour.
+        """Note what the planner wants at the start of each half hour.
 
         For the savings comparison it plans with its own "shadow battery", as if
-        it had controlled the battery all along.
+        it had controlled the battery all along. (Entries from before the
+        half-hour slots cover a whole hour and have no "hours" value.)
         """
         if self._journal is None:
             self._journal = await self._journal_store.async_load() or {}
         key = hour.isoformat()
         if key in self._journal:
             return
-        previous = self._journal.get((hour - _HOUR).isoformat(), {})
-        shadow = previous.get("shadow_after", soc_kwh)  # after a gap: the real one
+        previous = self._journal.get((hour - _SLOT).isoformat())
+        if previous is None or "hours" not in previous:
+            # An old hourly entry from one hour ago ends exactly now.
+            earlier = self._journal.get((hour - _HOUR).isoformat())
+            previous = earlier if earlier is not None and "hours" not in earlier else None
+        shadow = (previous or {}).get("shadow_after", soc_kwh)  # after a gap: the real one
 
         plan = await self.hass.async_add_executor_job(
-            lambda: plan_battery(slots, shadow, params, tz=tz)
+            lambda: plan_battery(slots, shadow, params, soc_step=SOC_STEP, g_step=0.25, tz=tz)
         )
         now = plan.slots[0]
         after = step_hour(params, slots[0], shadow, now.mode, now.grid_charge_kwh)
         self._journal[key] = {
             "price": slots[0].price, "mode": now.mode, "charge": now.grid_charge_kwh,
             "soc": soc_kwh, "shadow": shadow, "shadow_after": after.soc_end_kwh,
+            "hours": 0.5,
         }
         oldest = (hour - timedelta(days=SAVINGS_DAYS + 1)).isoformat()
         self._journal = {k: v for k, v in self._journal.items() if k >= oldest}
@@ -240,17 +253,23 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         days: dict[date, list[MeasuredHour]] = {}
         soc_after: dict[date, float] = {}
         for key, entry in sorted(self._journal.items()):
-            hour = datetime.fromisoformat(key)
-            if hour >= now_hour or not (hour in load and hour in pv and hour in grid):
+            start = datetime.fromisoformat(key)
+            hour = start.replace(minute=0)  # the measured values are per hour
+            if hour + _HOUR > now_hour or not (hour in load and hour in pv and hour in grid):
                 continue  # not over yet, or nothing measured
             if "shadow" not in entry:
                 continue  # noted before the shadow battery existed
-            day = dt_util.as_local(hour).date()
+            first_half = self._journal.get((start - _SLOT).isoformat())
+            if start.minute == 30 and first_half is not None and "hours" not in first_half:
+                continue  # the old hourly entry before it already covers this half hour
+            length = entry.get("hours", 1.0)  # half of the hour, or a whole one
+            day = dt_util.as_local(start).date()
             days.setdefault(day, []).append(MeasuredHour(
-                hour, entry["price"], load[hour], pv[hour], grid[hour],
-                entry["mode"], entry["charge"], entry["soc"], entry["shadow"],
+                start, entry["price"], load[hour] * length, pv[hour] * length,
+                grid[hour] * length, entry["mode"], entry["charge"], entry["soc"],
+                entry["shadow"], length,
             ))
-            following = self._journal.get((hour + _HOUR).isoformat(), entry)
+            following = self._journal.get((start + timedelta(hours=length)).isoformat(), entry)
             soc_after[day] = following["soc"]
 
         reference = float(self._cfg[CONF_REFERENCE_PRICE]) / 100
@@ -350,7 +369,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
                 points.append((dt, float(e["price"])))
         if not points:
             raise UpdateFailed("tibber.get_prices returned no prices")
-        return aggregate_hourly_mean(points)
+        return aggregate_half_hourly_mean(points)
 
     # ------------------------------------------------------------------ #
     def _pv_hourly(self, now: datetime, tz) -> dict[int, float]:

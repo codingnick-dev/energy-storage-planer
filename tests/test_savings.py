@@ -48,3 +48,15 @@ def test_display_compares_with_a_fixed_price():
     assert day["display_real"] == pytest.approx(3 * 0.38 - 0.30 - 2 * 0.08)
     assert day["cost_fixed"] == pytest.approx(0.38)  # 1 kWh at the fixed tariff
     assert add_up([day, day])["display_real"] == pytest.approx(1.36)
+
+
+def test_half_hour_entries_count_like_one_hour():
+    # The same hour as one entry or as two halves gives the same result.
+    whole = evaluate_day([hour(0, 0.30, 2.0, 2.0)], 0.0, P, 0.38)
+    halves = evaluate_day([
+        MeasuredHour(T0, 0.30, 1.0, 0.0, 1.0, "N", 0.0, 0.0, 0.0, 0.5),
+        MeasuredHour(T0 + timedelta(minutes=30), 0.30, 1.0, 0.0, 1.0, "N", 0.0, 0.0, 0.0, 0.5),
+    ], 0.0, P, 0.38)
+    assert halves["hours"] == 1.0
+    assert halves["display_real"] == pytest.approx(whole["display_real"])
+    assert halves["saving_planner"] == pytest.approx(whole["saving_planner"])

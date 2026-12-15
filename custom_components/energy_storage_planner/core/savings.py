@@ -42,6 +42,7 @@ class MeasuredHour:
     grid_charge_kwh: float
     soc_kwh: float  # real battery content at the start of the hour
     shadow_soc_kwh: float  # the planner's battery at the start of the hour
+    hours: float = 1.0  # 0.5 for a half-hour entry (the values above are for that part)
 
 
 SCENARIOS = ("standard", "planner", "real")
@@ -53,7 +54,7 @@ def _simulate(hours, battery, soc_kwh, *, follow_planner):
     for h in hours:
         result = step_hour(
             battery,
-            Slot(h.start, h.price, h.pv_kwh, h.load_kwh),
+            Slot(h.start, h.price, h.pv_kwh, h.load_kwh, h.hours),
             soc_kwh,
             h.mode if follow_planner else NORMAL,
             h.grid_charge_kwh if follow_planner else 0.0,
@@ -70,7 +71,7 @@ def evaluate_day(
     soc_start = hours[0].soc_kwh
     load_total = sum(h.load_kwh for h in hours)
     pv_total = sum(h.pv_kwh for h in hours)
-    mean_price = sum(h.price for h in hours) / len(hours)
+    mean_price = sum(h.price * h.hours for h in hours) / sum(h.hours for h in hours)
 
     def bill(flows, soc_end, soc_start=soc_start):
         """Money for the day, corrected for what is now more (or less) stored."""
@@ -91,7 +92,7 @@ def evaluate_day(
     cost_none = bill(none, soc_start)
     # No battery and a fixed tariff instead of hourly prices.
     cost_fixed = sum(b * reference_price - s * battery.feed_in_tariff for b, s in none)
-    result = {"hours": len(hours), "cost_none": cost_none, "cost_fixed": cost_fixed}
+    result = {"hours": sum(h.hours for h in hours), "cost_none": cost_none, "cost_fixed": cost_fixed}
     for name in SCENARIOS:
         flows, soc_end = scenarios[name]
         start = hours[0].shadow_soc_kwh if name == "planner" else soc_start
