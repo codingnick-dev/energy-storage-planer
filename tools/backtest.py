@@ -26,6 +26,8 @@ ap.add_argument("--data", default=str(ROOT / "tools" / "data" / "backtest_days.t
 ap.add_argument("--horizon", type=int, default=36, help="hours planned ahead")
 ap.add_argument("--soc-step", type=float, default=0.025, help="0.1 is much faster but less exact")
 ap.add_argument("--feed-in", type=float, default=7.5, help="ct per kWh")
+ap.add_argument("--wear", type=float, default=2.0,
+                help="wear in ct per kWh that the PLANNER assumes; the bill always counts 2 ct")
 ap.add_argument("--variants", default="hourly,half", help="hourly, half or both")
 a = ap.parse_args()
 
@@ -37,6 +39,7 @@ from core.planner import plan_battery  # noqa: E402
 BATTERY = BatteryParams(capacity_kwh=11.2, max_charge_kw=6.0, max_discharge_kw=6.0,
                         round_trip_efficiency=0.9, reserve_kwh=0.0, wear_cost_per_kwh=0.02,
                         feed_in_tariff=a.feed_in / 100)
+PLANNER_BATTERY = BatteryParams(**{**BATTERY.__dict__, "wear_cost_per_kwh": a.wear / 100})
 START = datetime(2026, 12, 9, 23, tzinfo=timezone.utc)
 HALF = timedelta(minutes=30)
 
@@ -73,7 +76,7 @@ def run(truth, soc_pct, variant):
         slots = horizon_slots(truth, i, step)
         # the last (odd) half hour of the data is simply run in normal mode
         if len(slots) >= 2 and (step == 1 or i + 1 < n):
-            plan = plan_battery(slots, soc, BATTERY, soc_step=a.soc_step,
+            plan = plan_battery(slots, soc, PLANNER_BATTERY, soc_step=a.soc_step,
                                 g_step=0.25 if variant == "half" else 0.5)
             mode, charge = plan.slots[0].mode, plan.slots[0].grid_charge_kwh
         else:
@@ -106,7 +109,7 @@ def main():
     days = sorted({(START + k * HALF).astimezone(timezone(timedelta(hours=1))).date()
                    for k in range(len(truth))})
     print(f"\nBacktest: {len(truth) / 48:.1f} days, planner with exact forecasts, "
-          f"feed-in {a.feed_in} ct, horizon {a.horizon} h\n")
+          f"feed-in {a.feed_in} ct, planner wear {a.wear} ct, horizon {a.horizon} h\n")
     print("| Tag | " + " | ".join(names) + " |")
     print("|:--|" + "--:|" * len(names))
     for day in days:
