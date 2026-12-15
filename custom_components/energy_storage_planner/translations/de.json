@@ -83,6 +83,9 @@
       "reserve": {
         "name": "Reserve"
       },
+      "max_soc": {
+        "name": "Maximale Ladung"
+      },
       "expected_load": {
         "name": "Erwarteter Verbrauch"
       },

@@ -83,6 +83,9 @@
       "reserve": {
         "name": "Reserve"
       },
+      "max_soc": {
+        "name": "Maximum charge"
+      },
       "expected_load": {
         "name": "Expected house load"
       },

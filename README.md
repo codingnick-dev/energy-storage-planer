@@ -28,6 +28,7 @@ Voraussetzung: Die **Tibber**-Integration ist eingerichtet (genutzt wird die Akt
 | Erwartete Ersparnis | EUR gegenüber „immer Normalbetrieb“ |
 | Erwarteter Verbrauch / Erwartete Solarleistung | Watt, mit denen der Planer für die laufende Stunde rechnet (zum Vergleich mit den echten Werten) |
 | Reserve | Die eingestellte Reserve in %, z. B. als Grenze in einer Automation |
+| Maximale Ladung | Die eingestellte obere Grenze in %, der Planer rechnet nur bis dahin. Das Ladeende selbst muss am E3DC eingestellt werden |
 | SG Ready (Binärsensor) | Signal für die Wärmepumpe: an beim Netzladen oder bei Solarüberschuss, den der Speicher nicht aufnimmt. Mindestlaufzeit und Schwelle unter *Konfigurieren*. Es wird nichts geschaltet |
 | Modus laut Tagesplan, SG Ready laut Tagesplan | Was der erste Plan des Tages für die laufende Stunde vorsah. Bleibt unverändert, auch wenn der Planer später umplant |
 | Ersparnis Planer gegen ohne Speicher | Vergleich der letzten 30 Tage mit Messwerten: Planer (simuliert), normaler Eigenverbrauch (simuliert) und E3DC (gemessen), je gegen „ohne Speicher“. Braucht PV- und Netzleistung unter *Konfigurieren* |

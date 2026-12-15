@@ -106,6 +106,10 @@ SENSORS: tuple[PlanSensorDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE, value_fn=lambda p: p.extra["reserve_pct"],
     ),
     PlanSensorDescription(
+        key="max_soc", translation_key="max_soc",
+        native_unit_of_measurement=PERCENTAGE, value_fn=lambda p: p.extra["max_soc_pct"],
+    ),
+    PlanSensorDescription(
         key="plan_today", translation_key="plan_today", value_fn=lambda p: _day(p, 0)
     ),
     PlanSensorDescription(

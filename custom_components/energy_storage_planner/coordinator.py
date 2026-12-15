@@ -164,7 +164,7 @@ class EnergyStoragePlannerCoordinator(DataUpdateCoordinator[Plan]):
         plan.extra.update(
             soc_kwh=soc_kwh, soc_pct=soc_pct, computed=now.isoformat(),
             profile=self.profile_info, max_charge_kw=p.max_charge_kw,
-            reserve_pct=float(c[CONF_RESERVE]),
+            reserve_pct=float(c[CONF_RESERVE]), max_soc_pct=float(c[CONF_MAX_SOC]),
             # For the dashboard diagram: past days and the estimate over temperature.
             temperature_points=[[round(t, 1), round(k, 1)] for t, k in self._daily.points],
             temperature_curve=[[round(t, 1), round(k, 1)] for t, k in self._daily.curve()],

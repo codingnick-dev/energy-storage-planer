@@ -2,6 +2,9 @@
 
 Die Versionsnummer steht in `custom_components/energy_storage_planner/manifest.json`.
 
+## 0.10.2 – 2026-12-15
+- Neuer Sensor „Maximale Ladung“ (wie „Reserve“), im Dashboard steht dazu ein Hinweis.
+
 ## 0.10.1 – 2026-12-15
 - Neue Einstellung „Maximale Ladung“ (Standard 100 %), das Gegenstück zur Reserve: Der Planer rechnet nicht mit mehr Füllung als diesem Wert. Der E3DC muss die Grenze selbst einhalten.
 
